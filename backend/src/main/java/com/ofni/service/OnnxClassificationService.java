@@ -20,7 +20,10 @@ import static org.bytedeco.opencv.global.opencv_imgproc.*;
 @Service
 public class OnnxClassificationService {
 
-    private final Path modelPath;
+    @Value("${app.onnx.model-path}")
+    private String modelPathStr;
+
+    private Path modelPath;
     private OrtEnvironment env;
     private OrtSession session;
 
@@ -33,12 +36,9 @@ public class OnnxClassificationService {
         "vest dress", "sling dress"
     };
 
-    public OnnxClassificationService(@Value("${app.onnx.model-path}") String modelPath) {
-        this.modelPath = Path.of(modelPath);
-    }
-
     @PostConstruct
     void init() {
+        this.modelPath = Path.of(modelPathStr);
         if (!Files.exists(modelPath)) {
             throw new ResourceNotFoundException("ONNX model", 0L);
         }

@@ -12,15 +12,17 @@ import java.util.Date;
 @Service
 public class JwtService {
 
-    private final SecretKey key;
-    private final long expiration;
+    @Value("${app.jwt.secret:OfniMaker2024SuperSecretKeyForJWTTokensChangeInProduction!}")
+    private String secret;
 
-    public JwtService(
-        @Value("${app.jwt.secret}") String secret,
-        @Value("${app.jwt.expiration}") long expiration
-    ) {
+    @Value("${app.jwt.expiration:86400000}")
+    private long expiration;
+
+    private SecretKey key;
+
+    @jakarta.annotation.PostConstruct
+    void init() {
         this.key = Keys.hmacShaKeyFor(secret.getBytes(StandardCharsets.UTF_8));
-        this.expiration = expiration;
     }
 
     public String generateToken(Long userId, String username) {

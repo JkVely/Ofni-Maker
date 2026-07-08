@@ -22,27 +22,33 @@ import com.ofni.repository.ClothRepository;
 @Transactional
 public class ClothService {
 
+    @Value("${app.uploads.directory}")
+    private String uploadDirStr;
+
+    private Path uploadDir;
     private final ClothRepository repository;
     private final FashionpediaService fashionpedia;
     private final ColorExtractionService colors;
     private final OllamaClient ollama;
     private final BackgroundRemovalService backgroundRemoval;
-    private final Path uploadDir;
 
     public ClothService(
         ClothRepository repository,
         FashionpediaService fashionpedia,
         ColorExtractionService colors,
         OllamaClient ollama,
-        BackgroundRemovalService backgroundRemoval,
-        @Value("${app.uploads.directory}") String uploadDir
+        BackgroundRemovalService backgroundRemoval
     ) {
         this.repository = repository;
         this.fashionpedia = fashionpedia;
         this.colors = colors;
         this.ollama = ollama;
         this.backgroundRemoval = backgroundRemoval;
-        this.uploadDir = Path.of(uploadDir);
+    }
+
+    @jakarta.annotation.PostConstruct
+    void initUploadDir() {
+        this.uploadDir = Path.of(uploadDirStr);
     }
 
     public ClothResponse save(String originalFilename, byte[] imageBytes, Long userId) {

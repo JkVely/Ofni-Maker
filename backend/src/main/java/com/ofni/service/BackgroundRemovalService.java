@@ -14,16 +14,18 @@ import java.nio.file.Path;
 @Service
 public class BackgroundRemovalService {
 
-    private final RestTemplate client;
-    private final boolean enabled;
+    @Value("${app.withoutbg.base-url:http://localhost:5000}")
+    private String baseUrl;
 
-    public BackgroundRemovalService(
-        @Value("${app.withoutbg.base-url:http://localhost:5000}") String baseUrl,
-        @Value("${app.withoutbg.enabled:false}") boolean enabled
-    ) {
+    @Value("${app.withoutbg.enabled:false}")
+    private boolean enabled;
+
+    private RestTemplate client;
+
+    @jakarta.annotation.PostConstruct
+    void init() {
         this.client = new RestTemplate();
         this.client.setUriTemplateHandler(new org.springframework.web.util.DefaultUriBuilderFactory(baseUrl));
-        this.enabled = enabled;
     }
 
     public boolean removeBackground(Path sourcePath, Path destPath) {

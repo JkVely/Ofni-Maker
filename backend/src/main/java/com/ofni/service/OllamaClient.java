@@ -13,18 +13,20 @@ import java.util.Map;
 @Service
 public class OllamaClient {
 
-    private final RestClient client;
-    private final String visionModel;
-    private final String fastModel;
+    @Value("${app.ollama.base-url}")
+    private String baseUrl;
 
-    public OllamaClient(
-        @Value("${app.ollama.base-url}") String baseUrl,
-        @Value("${app.ollama.model}") String visionModel,
-        @Value("${app.ollama.model-fast}") String fastModel
-    ) {
+    @Value("${app.ollama.model}")
+    private String visionModel;
+
+    @Value("${app.ollama.model-fast}")
+    private String fastModel;
+
+    private RestClient client;
+
+    @jakarta.annotation.PostConstruct
+    void init() {
         this.client = RestClient.create(baseUrl);
-        this.visionModel = visionModel;
-        this.fastModel = fastModel;
     }
 
     public String analyzeMaterial(String imagePath, Category category) {
@@ -157,8 +159,7 @@ public class OllamaClient {
         }
 
         var prompt = """
-            Eres un asesor de moda personal. Tu tarea es crear el MEJOR outfit
-            posible con las prendas disponibles.
+            Eres un asesor de moda personal. Crea un outfit con las prendas listadas.
 
             OCASION: %s
             TEMPERATURA: %.1f°C
@@ -166,14 +167,16 @@ public class OllamaClient {
             PRENDAS DISPONIBLES:
             %s
 
-            Las prendas tienen colores HEX listados. Debes priorizar:
-            1. Combinacion armonica de colores
-            2. Adecuacion a la ocasion
-            3. Adecuacion a la temperatura
-            4. Coherencia de silueta y estilo
+            IMPORTANTE:
+            - Los IDs son NUMEROS (1, 2, 3, ...) NO los codigos de color HEX.
+            - Debes elegir AL MENOS 3 prendas incluyendo:
+              - Un TOP (o un DRESS que funciona como TOP)
+              - Un BOTTOM (a menos que el TOP sea un DRESS)
+              - Un FOOTWEAR (zapatos)
+            - Prioriza combinacion armonica de colores.
 
-            Responde SOLO con los IDs de las prendas elegidas en formato JSON:
-            {"selected_ids": [1, 5, 8, 12], "name": "Nombre creativo del outfit"}
+            Responde SOLO con JSON sin markdown ni explicacion:
+            {"selected_ids": [1, 2, 3], "name": "Nombre del outfit"}
             """.formatted(occasion, temperature, clothesDesc.toString());
 
         var response = client.post()

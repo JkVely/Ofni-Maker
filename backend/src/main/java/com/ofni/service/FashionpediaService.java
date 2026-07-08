@@ -21,7 +21,10 @@ import static org.bytedeco.opencv.global.opencv_imgproc.*;
 @Service
 public class FashionpediaService {
 
-    private final Path modelPath;
+    @Value("${app.onnx.model-path}")
+    private String modelPathStr;
+
+    private Path modelPath;
     private OrtEnvironment env;
     private OrtSession session;
 
@@ -29,12 +32,9 @@ public class FashionpediaService {
     private static final int NUM_MAIN_CLASSES = 27;
     private static final int NUM_QUERIES = 100;
 
-    public FashionpediaService(@Value("${app.onnx.model-path}") String modelPath) {
-        this.modelPath = Path.of(modelPath);
-    }
-
     @PostConstruct
     void init() {
+        this.modelPath = Path.of(modelPathStr);
         if (!Files.exists(modelPath)) {
             throw new RuntimeException("Fashionpedia ONNX model not found: " + modelPath);
         }

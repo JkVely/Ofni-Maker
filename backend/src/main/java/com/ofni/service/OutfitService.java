@@ -4,6 +4,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -24,6 +26,8 @@ import tools.jackson.databind.ObjectMapper;
 @Service
 @Transactional
 public class OutfitService {
+
+    private static final Logger log = LoggerFactory.getLogger(OutfitService.class);
 
     private final OutfitRepository outfitRepository;
     private final ClothRepository clothRepository;
@@ -80,9 +84,16 @@ public class OutfitService {
 
         var aiResponse = ollama.generateOutfit(
             candidateResponses, request.occasion(), weather.temperature());
+        log.info("AI response: {}", aiResponse);
 
         var selectedIds = parseSelectedIds(aiResponse);
-        var items = clothRepository.findAllById(selectedIds);
+        log.info("Parsed IDs: {}", selectedIds);
+        var validIds = candidates.stream()
+            .map(ClothEntity::getId)
+            .filter(selectedIds::contains)
+            .toList();
+        log.info("Valid IDs (in candidates): {}", validIds);
+        var items = clothRepository.findAllById(validIds);
         if (items.stream().anyMatch(c -> !c.getUserId().equals(userId))) {
             throw new ResourceNotFoundException("Cloth", 0L);
         }
@@ -167,10 +178,14 @@ public class OutfitService {
         if (json == null) return new ArrayList<>();
         try {
             Map<String, Object> map = mapper.readValue(json, new TypeReference<>() {});
-            @SuppressWarnings("unchecked")
-            var ids = (List<Integer>) map.get("selected_ids");
-            if (ids == null) return new ArrayList<>();
-            return ids.stream().map(Long::valueOf).toList();
+            var raw = map.get("selected_ids");
+            if (raw == null) return new ArrayList<>();
+            if (raw instanceof List<?> list) {
+                return list.stream()
+                    .map(v -> v instanceof Number n ? n.longValue() : Long.valueOf(v.toString()))
+                    .toList();
+            }
+            return new ArrayList<>();
         } catch (Exception e) {
             return new ArrayList<>();
         }

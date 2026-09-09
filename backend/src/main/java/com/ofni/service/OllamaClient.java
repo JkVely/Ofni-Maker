@@ -3,7 +3,10 @@ package com.ofni.service;
 import com.ofni.dto.ClothResponse;
 import com.ofni.model.Category;
 import com.ofni.model.Occasion;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClient;
 import java.util.Base64;
@@ -13,18 +16,41 @@ import java.util.Map;
 @Service
 public class OllamaClient {
 
+    private static final Logger log = LoggerFactory.getLogger(OllamaClient.class);
+
     private final RestClient client;
     private final String visionModel;
     private final String fastModel;
+    private final boolean enabled;
 
     public OllamaClient(
         @Value("${app.ollama.base-url}") String baseUrl,
         @Value("${app.ollama.model}") String visionModel,
-        @Value("${app.ollama.model-fast}") String fastModel
+        @Value("${app.ollama.model-fast}") String fastModel,
+        @Value("${app.ollama.enabled:true}") boolean enabled,
+        @Value("${app.ollama.connect-timeout-ms:5000}") int connectTimeout,
+        @Value("${app.ollama.read-timeout-ms:180000}") int readTimeout
     ) {
-        this.client = RestClient.create(baseUrl);
+        var factory = new SimpleClientHttpRequestFactory();
+        factory.setConnectTimeout(connectTimeout);
+        factory.setReadTimeout(readTimeout);
+        this.client = RestClient.builder()
+            .baseUrl(baseUrl)
+            .requestFactory(factory)
+            .build();
         this.visionModel = visionModel;
         this.fastModel = fastModel;
+        this.enabled = enabled;
+    }
+
+    public boolean isAvailable() {
+        if (!enabled) return false;
+        try {
+            var response = client.get().uri("/api/version").retrieve().toBodilessEntity();
+            return response.getStatusCode().is2xxSuccessful();
+        } catch (Exception e) {
+            return false;
+        }
     }
 
     public String analyzeMaterial(String imagePath, Category category) {
@@ -116,6 +142,7 @@ public class OllamaClient {
     }
 
     private String chatWithImage(String imagePath, String prompt) {
+        if (!enabled) return "poliester";
         var b64 = encodeImage(imagePath);
         try {
             var response = client.post()
@@ -140,7 +167,9 @@ public class OllamaClient {
                     return cleaned;
                 }
             }
-        } catch (Exception ignored) {}
+        } catch (Exception e) {
+            log.debug("Ollama vision no disponible, fallback a poliester", e);
+        }
         return "poliester";
     }
 
@@ -150,6 +179,8 @@ public class OllamaClient {
         Occasion occasion,
         Double temperature
     ) {
+        if (!enabled) return null;
+
         var clothesDesc = new StringBuilder();
         for (var c : availableClothes) {
             clothesDesc.append("- %s (%s, %s, colores: %s%n)"
@@ -176,20 +207,25 @@ public class OllamaClient {
             {"selected_ids": [1, 5, 8, 12], "name": "Nombre creativo del outfit"}
             """.formatted(occasion, temperature, clothesDesc.toString());
 
-        var response = client.post()
-            .uri("/api/chat")
-            .body(Map.of(
-                "model", fastModel,
-                "messages", List.of(Map.of(
-                    "role", "user",
-                    "content", prompt
-                )),
-                "stream", false
-            ))
-            .retrieve()
-            .body(Map.class);
+        try {
+            var response = client.post()
+                .uri("/api/chat")
+                .body(Map.of(
+                    "model", fastModel,
+                    "messages", List.of(Map.of(
+                        "role", "user",
+                        "content", prompt
+                    )),
+                    "stream", false
+                ))
+                .retrieve()
+                .body(Map.class);
 
-        return extractChatResponse(response);
+            return extractChatResponse(response);
+        } catch (Exception e) {
+            log.warn("Ollama no disponible para generacion de outfit: {}", e.getMessage());
+            return null;
+        }
     }
 
     private String encodeImage(String path) {

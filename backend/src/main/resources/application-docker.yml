@@ -10,11 +10,20 @@ app:
   uploads:
     directory: /app/uploads
   ollama:
-    base-url: http://host.docker.internal:11434
-    model-fallback: qwen2.5vl:3b
+    base-url: http://ollama:11434
+    model: qwen2.5vl:3b
+    model-fast: gemma3:4b
+    model-vision: qwen2.5vl:3b
+    enabled: ${OLLAMA_ENABLED:true}
+    connect-timeout-ms: 5000
+    read-timeout-ms: 180000
   withoutbg:
     base-url: http://withoutbg:5000
     enabled: true
+    max-dimension: 1024
+    connect-timeout-ms: 5000
+    read-timeout-ms: 60000
+
 
   jwt:
     secret: ${JWT_SECRET}

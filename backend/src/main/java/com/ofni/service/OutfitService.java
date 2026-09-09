@@ -29,18 +29,21 @@ public class OutfitService {
     private final ClothRepository clothRepository;
     private final WeatherService weatherService;
     private final OllamaClient ollama;
+    private final RuleBasedOutfitGenerator ruleBased;
     private final ObjectMapper mapper;
 
     public OutfitService(
         OutfitRepository outfitRepository,
         ClothRepository clothRepository,
         WeatherService weatherService,
-        OllamaClient ollama
+        OllamaClient ollama,
+        RuleBasedOutfitGenerator ruleBased
     ) {
         this.outfitRepository = outfitRepository;
         this.clothRepository = clothRepository;
         this.weatherService = weatherService;
         this.ollama = ollama;
+        this.ruleBased = ruleBased;
         this.mapper = new ObjectMapper();
     }
 
@@ -74,6 +77,10 @@ public class OutfitService {
         var candidates = clothRepository.findByUserIdAndWarmthScoreGreaterThanEqual(
             userId, warmthFloor(weather.temperature()));
 
+        if (candidates.isEmpty()) {
+            candidates = clothRepository.findByUserId(userId);
+        }
+
         var candidateResponses = candidates.stream()
             .map(this::toClothResponse)
             .toList();
@@ -81,8 +88,32 @@ public class OutfitService {
         var aiResponse = ollama.generateOutfit(
             candidateResponses, request.occasion(), weather.temperature());
 
-        var selectedIds = parseSelectedIds(aiResponse);
-        var items = clothRepository.findAllById(selectedIds);
+        var selectedIds = aiResponse != null ? parseSelectedIds(aiResponse) : List.<Long>of();
+        var candidateIds = candidates.stream().map(ClothEntity::getId).toList();
+        var validIds = selectedIds.stream().filter(candidateIds::contains).toList();
+        var items = new ArrayList<>(validIds.isEmpty()
+            ? List.<ClothEntity>of()
+            : clothRepository.findAllById(validIds));
+
+        boolean usedAi = !items.isEmpty();
+        if (!usedAi) {
+            var fallback = ruleBased.generate(candidates, weather.temperature(), request.occasion());
+            items = new ArrayList<>(fallback.items());
+            usedAi = false;
+
+            var outfit = OutfitEntity.builder()
+                .name(fallback.name())
+                .occasion(request.occasion())
+                .minTemperature(weather.temperature() - 5)
+                .maxTemperature(weather.temperature() + 5)
+                .items(items)
+                .generatedByAi(false)
+                .userId(userId)
+                .build();
+            validateOutfit(items);
+            return toResponse(outfitRepository.save(outfit));
+        }
+
         if (items.stream().anyMatch(c -> !c.getUserId().equals(userId))) {
             throw new ResourceNotFoundException("Cloth", 0L);
         }
@@ -163,6 +194,7 @@ public class OutfitService {
     }
 
     private List<Long> parseSelectedIds(String aiResponse) {
+        if (aiResponse == null || aiResponse.isBlank()) return new ArrayList<>();
         var json = extractJson(aiResponse);
         if (json == null) return new ArrayList<>();
         try {

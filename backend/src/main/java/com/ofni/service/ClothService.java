@@ -5,10 +5,16 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.UUID;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+
+import static org.bytedeco.opencv.global.opencv_imgcodecs.IMREAD_UNCHANGED;
+import static org.bytedeco.opencv.global.opencv_imgcodecs.imread;
+import static org.bytedeco.opencv.global.opencv_imgcodecs.imwrite;
 
 import com.ofni.dto.ClothRequest;
 import com.ofni.dto.ClothResponse;
@@ -22,8 +28,12 @@ import com.ofni.repository.ClothRepository;
 @Transactional
 public class ClothService {
 
+    private static final Logger log = LoggerFactory.getLogger(ClothService.class);
+    private static final long MAX_IMAGE_BYTES = 20L * 1024 * 1024;
+
     private final ClothRepository repository;
     private final FashionpediaService fashionpedia;
+    private final OnnxClassificationService onnx;
     private final ColorExtractionService colors;
     private final OllamaClient ollama;
     private final BackgroundRemovalService backgroundRemoval;
@@ -32,6 +42,7 @@ public class ClothService {
     public ClothService(
         ClothRepository repository,
         FashionpediaService fashionpedia,
+        OnnxClassificationService onnx,
         ColorExtractionService colors,
         OllamaClient ollama,
         BackgroundRemovalService backgroundRemoval,
@@ -39,6 +50,7 @@ public class ClothService {
     ) {
         this.repository = repository;
         this.fashionpedia = fashionpedia;
+        this.onnx = onnx;
         this.colors = colors;
         this.ollama = ollama;
         this.backgroundRemoval = backgroundRemoval;
@@ -46,6 +58,13 @@ public class ClothService {
     }
 
     public ClothResponse save(String originalFilename, byte[] imageBytes, Long userId) {
+        if (imageBytes == null || imageBytes.length == 0) {
+            throw new IllegalArgumentException("Imagen vacía");
+        }
+        if (imageBytes.length > MAX_IMAGE_BYTES) {
+            throw new IllegalArgumentException("Imagen demasiado grande, máximo 20MB");
+        }
+
         try {
             var originalDir = uploadDir.resolve("original");
             var processedDir = uploadDir.resolve("processed");
@@ -53,16 +72,23 @@ public class ClothService {
             Files.createDirectories(processedDir);
 
             var safeFilename = sanitizeFilename(originalFilename);
-            var uniqueName = UUID.randomUUID() + "_" + safeFilename;
-            var originalPath = originalDir.resolve(uniqueName);
-            var processedPath = processedDir.resolve(uniqueName);
+            var baseName = UUID.randomUUID().toString();
+            var originalPath = originalDir.resolve(baseName + "_" + safeFilename);
+            var processedPath = processedDir.resolve(baseName + ".png");
             Files.write(originalPath, imageBytes);
 
             if (!backgroundRemoval.removeBackground(originalPath, processedPath)) {
-                Files.copy(originalPath, processedPath, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+                log.warn("Background removal falló, copiando original a PNG");
+                copyToPng(originalPath, processedPath);
             }
 
-            var fpResult = fashionpedia.classify(originalPath.toString());
+            FashionpediaService.FashionpediaResult fpResult;
+            try {
+                fpResult = fashionpedia.classify(originalPath.toString());
+            } catch (Exception e) {
+                log.warn("Fashionpedia falló, usando clasificación ONNX fallback", e);
+                fpResult = fallbackFashionpedia(originalPath.toString());
+            }
 
             org.bytedeco.opencv.opencv_core.Rect cropBox = null;
             if (fpResult.confidence() >= 0.4f && fpResult.boxW() > 0 && fpResult.boxH() > 0) {
@@ -73,32 +99,22 @@ public class ClothService {
                 cropBox = new org.bytedeco.opencv.opencv_core.Rect(bx, by, bw, bh);
             }
 
-            var palette = colors.extractPalette(processedPath.toString(), cropBox);
-
-            Category category;
-            Slot slot;
-            boolean longSleeve;
-            String name;
-
-            if (fpResult.confidence() >= 0.4f) {
-                category = fpResult.category();
-                slot = fpResult.slot();
-                longSleeve = false;
-                name = nombrePrenda(category);
-            } else {
-                try {
-                    var ollamaCat = ollama.classifyItem(originalPath.toString());
-                    category = Category.valueOf(ollamaCat.name());
-                    slot = Slot.valueOf(ollamaCat.slot());
-                    longSleeve = false;
-                    name = nombrePrenda(category);
-                } catch (Exception e) {
-                    category = fpResult.category();
-                    slot = fpResult.slot();
-                    longSleeve = false;
-                    name = nombrePrenda(category);
+            List<String> palette;
+            try {
+                palette = colors.extractPalette(processedPath.toString(), cropBox);
+                if (palette == null || palette.isEmpty()) {
+                    palette = List.of();
                 }
+            } catch (Exception e) {
+                log.warn("Extracción de paleta falló", e);
+                palette = List.of();
             }
+
+            var classification = classifyWithFallback(fpResult, originalPath.toString());
+            Category category = classification.category();
+            Slot slot = classification.slot();
+            boolean longSleeve = classification.longSleeve();
+            String name = nombrePrenda(category);
 
             var entity = ClothEntity.builder()
                 .name(name)
@@ -116,12 +132,91 @@ public class ClothService {
                 .build();
 
             entity = repository.save(entity);
-
             analyzeMaterialAsync(entity.getId(), processedPath.toString(), category);
 
             return toResponse(entity);
         } catch (java.io.IOException e) {
+            log.error("Error guardando imagen", e);
             throw new RuntimeException("Failed to save image", e);
+        }
+    }
+
+    private record ClassificationResult(Category category, Slot slot, boolean longSleeve) {}
+
+    private ClassificationResult classifyWithFallback(FashionpediaService.FashionpediaResult fpResult, String imagePath) {
+        if (fpResult.confidence() >= 0.4f) {
+            return new ClassificationResult(fpResult.category(), fpResult.slot(), false);
+        }
+        try {
+            var ollamaCat = ollama.classifyItem(imagePath);
+            Category cat = safeCategory(ollamaCat.name());
+            Slot sl = safeSlot(ollamaCat.slot());
+            return new ClassificationResult(cat, sl, false);
+        } catch (Exception e) {
+            log.warn("Ollama classify falló, intentando ONNX", e);
+        }
+        try {
+            var onnxRes = onnx.classify(imagePath);
+            Category cat = mapOnnxToCategory(onnxRes.label());
+            Slot sl = com.ofni.util.DeepFashion2Mapper.toSlot(cat);
+            return new ClassificationResult(cat, sl, false);
+        } catch (Exception e) {
+            log.warn("ONNX classify falló, usando fallback de Fashionpedia", e);
+        }
+        return new ClassificationResult(fpResult.category(), fpResult.slot(), false);
+    }
+
+    private FashionpediaService.FashionpediaResult fallbackFashionpedia(String imagePath) {
+        try {
+            var onnxRes = onnx.classify(imagePath);
+            Category cat = mapOnnxToCategory(onnxRes.label());
+            Slot sl = com.ofni.util.DeepFashion2Mapper.toSlot(cat);
+            return new FashionpediaService.FashionpediaResult(
+                0, 0.3f, onnxRes.label(), cat, sl, 0.5f, 0.5f, 0.8f, 0.8f, 224, 224
+            );
+        } catch (Exception e) {
+            log.warn("Fallback ONNX también falló", e);
+            return new FashionpediaService.FashionpediaResult(
+                0, 0.1f, "unknown", Category.OTHER, Slot.ACCESSORY, 0.5f, 0.5f, 0.8f, 0.8f, 224, 224
+            );
+        }
+    }
+
+    private Category safeCategory(String name) {
+        try { return Category.valueOf(name); } catch (Exception e) {
+            return Category.OTHER;
+        }
+    }
+
+    private Slot safeSlot(String name) {
+        try { return Slot.valueOf(name); } catch (Exception e) {
+            return Slot.ACCESSORY;
+        }
+    }
+
+    private Category mapOnnxToCategory(String label) {
+        return switch (label.toLowerCase()) {
+            case "short sleeve top", "long sleeve top" -> Category.TSHIRT;
+            case "short sleeve outwear", "long sleeve outwear" -> Category.JACKET;
+            case "shorts" -> Category.SHORTS;
+            case "trousers" -> Category.PANTS;
+            case "skirt" -> Category.SKIRT;
+            case "short sleeve dress", "long sleeve dress" -> Category.DRESS;
+            default -> Category.OTHER;
+        };
+    }
+
+    private void copyToPng(Path src, Path dest) {
+        try (var img = imread(src.toString(), IMREAD_UNCHANGED)) {
+            if (!img.empty()) {
+                imwrite(dest.toString(), img);
+            } else {
+                Files.copy(src, dest, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+            }
+        } catch (Exception e) {
+            try {
+                Files.copy(src, dest, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+            } catch (Exception ignored) {}
         }
     }
 
@@ -164,23 +259,37 @@ public class ClothService {
     @Async
     void analyzeMaterialAsync(Long clothId, String imagePath, Category detectedCategory) {
         repository.findById(clothId).ifPresent(entity -> {
+            String material = null;
             try {
-                var material = ollama.analyzeMaterial(imagePath, detectedCategory);
-                if (material == null || material.isBlank() || material.length() > 20
-                    || material.equalsIgnoreCase("poliester")) {
-                    material = "poliester";
+                if (ollama != null && ollama.isAvailable()) {
+                    material = ollama.analyzeMaterial(imagePath, detectedCategory);
                 }
-                entity.setMaterial(material);
-                entity.setWarmthScore(WarmthCalculator.warmthScore(
-                    entity.getCategory(), material, entity.getLongSleeve()));
-                entity.setDescription("Un/una %s de %s.".formatted(
-                    nombrePrenda(entity.getCategory()).toLowerCase(), material));
-                repository.save(entity);
             } catch (Exception e) {
-                entity.setMaterial("poliester");
-                repository.save(entity);
+                log.warn("Ollama analyzeMaterial falló, usando heuristica", e);
             }
+            if (material == null || material.isBlank() || material.length() > 20) {
+                material = heuristicMaterial(entity.getCategory());
+            }
+            entity.setMaterial(material);
+            entity.setWarmthScore(WarmthCalculator.warmthScore(
+                entity.getCategory(), material, entity.getLongSleeve()));
+            entity.setDescription("Un/una %s de %s.".formatted(
+                nombrePrenda(entity.getCategory()).toLowerCase(), material));
+            repository.save(entity);
         });
+    }
+
+    private String heuristicMaterial(Category cat) {
+        return switch (cat) {
+            case TSHIRT, POLO, BLOUSE -> "algodon";
+            case SWEATER, HOODIE, COAT, JACKET -> "lana";
+            case PANTS, JEANS -> "denim";
+            case SHORTS, SKIRT -> "lino";
+            case DRESS -> "algodon";
+            case SHOES, SNEAKERS, BOOTS, SANDALS -> "cuero";
+            case HAT, SCARF -> "lana";
+            default -> "poliester";
+        };
     }
 
     public ClothResponse update(Long id, ClothRequest request, Long userId) {

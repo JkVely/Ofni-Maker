@@ -77,6 +77,14 @@ public class ColorExtractionService {
             return List.of("#808080");
         }
 
+        long blackCount = fgPixels.stream().filter(p -> p[0] < 15 && p[1] < 15 && p[2] < 15).count();
+        if (blackCount > fgPixels.size() * 0.3) {
+            fgPixels.removeIf(p -> p[0] < 15 && p[1] < 15 && p[2] < 15);
+            if (fgPixels.isEmpty()) {
+                return List.of("#808080");
+            }
+        }
+
         var pixelsMat = new Mat(fgPixels.size(), 3, opencv_core.CV_32F);
         var pxIdx = (FloatIndexer) pixelsMat.createIndexer();
         for (int i = 0; i < fgPixels.size(); i++) {

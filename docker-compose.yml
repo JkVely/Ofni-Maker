@@ -7,6 +7,7 @@ services:
       - SPRING_PROFILES_ACTIVE=local,docker
       - JWT_SECRET=${JWT_SECRET}
       - JWT_EXPIRATION=${JWT_EXPIRATION:-86400000}
+      - OLLAMA_ENABLED=${OLLAMA_ENABLED:-true}
     volumes:
       - ./uploads:/app/uploads
       - ./data:/app/data
@@ -25,6 +26,29 @@ services:
     networks:
       - ofni-net
 
+  ollama:
+    image: ollama/ollama:latest
+    ports:
+      - "11434:11434"
+    volumes:
+      - ollama-data:/root/.ollama
+    environment:
+      - OLLAMA_HOST=0.0.0.0
+    deploy:
+      resources:
+        limits:
+          memory: 4G
+    networks:
+      - ofni-net
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:11434/api/version"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
 networks:
   ofni-net:
     driver: bridge
+
+volumes:
+  ollama-data:

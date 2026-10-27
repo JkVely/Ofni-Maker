@@ -126,6 +126,8 @@ services:
       - OLLAMA_ORIGINS=*
     volumes:
       - ollama-data:/root/.ollama
+      - ./ollama-init:/etc/ollama-init:ro
+    entrypoint: ["sh", "/etc/ollama-init/init-models.sh"]
     ports:
       - "11434:11434"
     networks:
@@ -143,9 +145,9 @@ services:
       interval: 30s
       timeout: 10s
       retries: 3
-      start_period: 60s
+      start_period: 120s
     restart: unless-stopped
-    # Para GPU (descomenta si tienes NVIDIA GPU y nvidia-container-toolkit):
+    # Para GPU NVIDIA (descomenta si tienes nvidia-container-toolkit):
     # deploy:
     #   resources:
     #     reservations:

@@ -3,6 +3,7 @@ package com.ofni.service;
 import com.ofni.dto.ClothResponse;
 import com.ofni.model.Category;
 import com.ofni.model.Occasion;
+import io.github.resilience4j.circuitbreaker.annotation.CircuitBreaker;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClient;
@@ -29,6 +30,7 @@ public class OllamaClient {
         this.client = RestClient.create(baseUrl);
     }
 
+    @CircuitBreaker(name = "ollama", fallbackMethod = "analyzeMaterialFallback")
     public String analyzeMaterial(String imagePath, Category category) {
         var prompt = """
             Eres un experto textil. Mira esta foto de una prenda y determina
@@ -47,6 +49,10 @@ public class OllamaClient {
             """.formatted(categoriaEnEspanol(category));
 
         return chatWithImage(imagePath, prompt);
+    }
+
+    public String analyzeMaterialFallback(String imagePath, Category category, Throwable t) {
+        return "poliester";
     }
 
     private String categoriaEnEspanol(Category cat) {
@@ -75,6 +81,7 @@ public class OllamaClient {
 
     public record OllamaCategory(String name, String slot) {}
 
+    @CircuitBreaker(name = "ollama", fallbackMethod = "classifyItemFallback")
     public OllamaCategory classifyItem(String imagePath) {
         var b64 = encodeImage(imagePath);
         var prompt = """
@@ -104,6 +111,10 @@ public class OllamaClient {
 
         var text = extractChatResponse(response).trim().toUpperCase();
         return new OllamaCategory(text, inferSlot(text));
+    }
+
+    public OllamaCategory classifyItemFallback(String imagePath, Throwable t) {
+        return new OllamaCategory("OTHER", "ACCESSORY");
     }
 
     private String inferSlot(String category) {
@@ -146,6 +157,7 @@ public class OllamaClient {
         return "poliester";
     }
 
+    @CircuitBreaker(name = "ollama", fallbackMethod = "generateOutfitFallback")
     @SuppressWarnings("unchecked")
     public String generateOutfit(
         List<ClothResponse> availableClothes,
@@ -193,6 +205,10 @@ public class OllamaClient {
             .body(Map.class);
 
         return extractChatResponse(response);
+    }
+
+    public String generateOutfitFallback(List<ClothResponse> availableClothes, Occasion occasion, Double temperature, Throwable t) {
+        return "{\"selected_ids\":[],\"name\":\"Outfit sin IA\"}";
     }
 
     private String encodeImage(String path) {

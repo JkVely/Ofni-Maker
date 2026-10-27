@@ -8,6 +8,7 @@ import org.springframework.http.MediaType;
 import org.springframework.stereotype.Service;
 import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.web.client.RestTemplate;
+import io.github.resilience4j.circuitbreaker.annotation.CircuitBreaker;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
@@ -28,6 +29,7 @@ public class BackgroundRemovalService {
         this.client.setUriTemplateHandler(new org.springframework.web.util.DefaultUriBuilderFactory(baseUrl));
     }
 
+    @CircuitBreaker(name = "withoutbg", fallbackMethod = "removeBackgroundFallback")
     public boolean removeBackground(Path sourcePath, Path destPath) {
         if (!enabled) return false;
 
@@ -46,6 +48,16 @@ public class BackgroundRemovalService {
                 return true;
             }
             return false;
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    public boolean removeBackgroundFallback(Path sourcePath, Path destPath, Throwable t) {
+        // Fallback: copiar original como procesado sin quitar fondo
+        try {
+            java.nio.file.Files.copy(sourcePath, destPath, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+            return true;
         } catch (Exception e) {
             return false;
         }

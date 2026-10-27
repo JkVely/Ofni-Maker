@@ -19,6 +19,8 @@ import com.ofni.model.ClothEntity;
 import com.ofni.model.OutfitEntity;
 import com.ofni.repository.ClothRepository;
 import com.ofni.repository.OutfitRepository;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 
 import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.ObjectMapper;
@@ -123,8 +125,8 @@ public class OutfitService {
     }
 
     @Transactional(readOnly = true)
-    public List<OutfitResponse> findAllByUser(Long userId) {
-        return outfitRepository.findByUserId(userId).stream().map(this::toResponse).toList();
+    public Page<OutfitResponse> findAllByUser(Long userId, Pageable pageable) {
+        return outfitRepository.findByUserId(userId, pageable).map(this::toResponse);
     }
 
     @Transactional(readOnly = true)
@@ -143,7 +145,7 @@ public class OutfitService {
         outfitRepository.delete(outfit);
     }
 
-    private void validateOutfit(List<ClothEntity> items) {
+    void validateOutfit(List<ClothEntity> items) {
         if (items.size() < 3) {
             throw new InvalidOutfitException(
                 "Outfit must have at least 3 items (top, bottom, footwear)");

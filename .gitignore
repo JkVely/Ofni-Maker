@@ -42,10 +42,14 @@ data/
 backend/data/
 
 # Misc
-*.onnx
 *.log
 val_annotations.json
+
+# ONNX models (managed by Git LFS)
+*.onnx
 model.onnx
+fashionpedia_yolos.onnx
+mobilenetv4_clothing.onnx
 
 # Windows NUL device artifact
 nul

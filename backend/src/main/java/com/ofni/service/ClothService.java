@@ -17,6 +17,8 @@ import com.ofni.model.Category;
 import com.ofni.model.ClothEntity;
 import com.ofni.model.Slot;
 import com.ofni.repository.ClothRepository;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 
 @Service
 @Transactional
@@ -223,8 +225,8 @@ public class ClothService {
     }
 
     @Transactional(readOnly = true)
-    public List<ClothResponse> findAllByUser(Long userId) {
-        return repository.findByUserId(userId).stream().map(this::toResponse).toList();
+    public Page<ClothResponse> findAllByUser(Long userId, Pageable pageable) {
+        return repository.findByUserId(userId, pageable).map(this::toResponse);
     }
 
     @Transactional(readOnly = true)
@@ -239,8 +241,8 @@ public class ClothService {
 
     @Transactional(readOnly = true)
     public List<ClothResponse> findBySlot(String slot, Long userId) {
-        return repository.findByUserId(userId).stream()
-            .filter(c -> c.getSlot().name().equalsIgnoreCase(slot))
+        var slotEnum = com.ofni.model.Slot.valueOf(slot.toUpperCase());
+        return repository.findByUserIdAndSlot(userId, slotEnum).stream()
             .map(this::toResponse)
             .toList();
     }

@@ -11,12 +11,19 @@ import java.io.IOException;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
+/**
+ * Rate limiting global por IP y endpoint.
+ * - Login: 5 intentos por minuto (protección contra fuerza bruta)
+ * - Upload de imágenes: 10 por minuto por IP
+ * - Resto de API: 100 por minuto por IP
+ */
 @Component
 @Order(1)
 public class RateLimitFilter implements Filter {
 
     private static final Logger log = LoggerFactory.getLogger(RateLimitFilter.class);
-    private static final int MAX_ATTEMPTS = 5;
+
+    // Ventana de 60 segundos
     private static final long WINDOW_MS = 60_000;
 
     private final Map<String, Attempts> attempts = new ConcurrentHashMap<>();
@@ -27,22 +34,33 @@ public class RateLimitFilter implements Filter {
 
         var httpReq = (HttpServletRequest) request;
         var path = httpReq.getRequestURI();
+        var ip = httpReq.getRemoteAddr();
+        var key = ip + ":" + path;
 
-        if (path.equals("/api/auth/login") && "POST".equalsIgnoreCase(httpReq.getMethod())) {
-            var ip = httpReq.getRemoteAddr();
-            var record = attempts.compute(ip, (k, v) -> {
-                if (v == null || System.currentTimeMillis() > v.windowEnd()) {
-                    return new Attempts(1, System.currentTimeMillis() + WINDOW_MS);
-                }
-                return new Attempts(v.count() + 1, v.windowEnd());
-            });
-
-            if (record.count() > MAX_ATTEMPTS) {
-                log.warn("Rate limit exceeded for IP: {}", ip);
-                ((HttpServletResponse) response).setStatus(429);
-                response.getWriter().write("{\"error\":\"Demasiados intentos. Espera un minuto.\"}");
-                return;
+        var now = System.currentTimeMillis();
+        var record = attempts.compute(key, (k, v) -> {
+            if (v == null || now > v.windowEnd()) {
+                return new Attempts(1, now + WINDOW_MS);
             }
+            return new Attempts(v.count() + 1, v.windowEnd());
+        });
+
+        int maxAttempts;
+        if (path.equals("/api/auth/login") && "POST".equalsIgnoreCase(httpReq.getMethod())) {
+            maxAttempts = 5;
+        } else if (path.startsWith("/api/cloths") && "POST".equalsIgnoreCase(httpReq.getMethod())) {
+            maxAttempts = 10; // upload de imágenes
+        } else if (path.startsWith("/api/")) {
+            maxAttempts = 100; // resto de API
+        } else {
+            maxAttempts = 1000; // otros
+        }
+
+        if (record.count() > maxAttempts) {
+            log.warn("Rate limit exceeded for IP: {} path: {}", ip, path);
+            ((HttpServletResponse) response).setStatus(429);
+            response.getWriter().write("{\"error\":\"Demasiados intentos. Espera un minuto.\"}");
+            return;
         }
 
         chain.doFilter(request, response);

@@ -5,6 +5,9 @@ import com.ofni.dto.ClothResponse;
 import com.ofni.security.UserPrincipal;
 import com.ofni.service.ClothService;
 import jakarta.validation.Valid;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.web.PageableDefault;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -35,8 +38,10 @@ public class ClothController {
     }
 
     @GetMapping
-    public List<ClothResponse> list() {
-        return service.findAllByUser(currentUser().userId());
+    public Page<ClothResponse> list(
+        @PageableDefault(size = 20, sort = "createdAt") Pageable pageable
+    ) {
+        return service.findAllByUser(currentUser().userId(), pageable);
     }
 
     @GetMapping("/{id}")

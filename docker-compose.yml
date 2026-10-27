@@ -1,30 +1,270 @@
 services:
+  # ──────────────────────────────────────────────────────────────
+  # REVERSE PROXY + TLS (Traefik) — opcional, habilitar para prod
+  # ──────────────────────────────────────────────────────────────
+  # traefik:
+  #   image: traefik:v3.1
+  #   command:
+  #     - "--api.insecure=true"
+  #     - "--providers.docker=true"
+  #     - "--providers.docker.exposedbydefault=false"
+  #     - "--entrypoints.web.address=:80"
+  #     - "--entrypoints.websecure.address=:443"
+  #     - "--certificatesresolvers.letsencrypt.acme.email=tu@email.com"
+  #     - "--certificatesresolvers.letsencrypt.acme.storage=/letsencrypt/acme.json"
+  #     - "--certificatesresolvers.letsencrypt.acme.httpchallenge.entrypoint=web"
+  #   ports:
+  #     - "80:80"
+  #     - "443:443"
+  #     - "8080:8080"  # dashboard
+  #   volumes:
+  #     - "/var/run/docker.sock:/var/run/docker.sock:ro"
+  #     - "./letsencrypt:/letsencrypt"
+  #     - "./traefik.yml:/etc/traefik/traefik.yml:ro"
+  #   networks:
+  #     - ofni-net
+  #   labels:
+  #     - "traefik.enable=true"
+  #   healthcheck:
+  #     test: ["CMD", "traefik", "healthcheck", "--ping"]
+  #     interval: 10s
+  #     timeout: 5s
+  #     retries: 3
+
+  # ──────────────────────────────────────────────────────────────
+  # BACKEND — Spring Boot 4 + Java 25
+  # ──────────────────────────────────────────────────────────────
   backend:
-    build: ./backend
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    image: ofni-maker-backend:latest
+    container_name: ofni-backend
     ports:
       - "8080:8080"
     environment:
-      - SPRING_PROFILES_ACTIVE=local,docker
+      - SPRING_PROFILES_ACTIVE=docker
       - JWT_SECRET=${JWT_SECRET}
       - JWT_EXPIRATION=${JWT_EXPIRATION:-86400000}
+      - DATABASE_URL=jdbc:postgresql://postgres:5432/ofni
+      - DATABASE_USER=${DATABASE_USER:-ofni}
+      - DATABASE_PASSWORD=${DATABASE_PASSWORD:-ofni}
+      - OLLAMA_BASE_URL=http://ollama:11434
+      - WITHOUTBG_BASE_URL=http://withoutbg:5000
     volumes:
       - ./uploads:/app/uploads
       - ./data:/app/data
-      - ./ai-models/training:/app/models
+      - ./ai-models/training:/app/models:ro
     depends_on:
+      postgres:
+        condition: service_healthy
       withoutbg:
-        condition: service_started
+        condition: service_healthy
+      ollama:
+        condition: service_healthy
     networks:
       - ofni-net
+    deploy:
+      resources:
+        limits:
+          cpus: '2'
+          memory: 2G
+        reservations:
+          cpus: '0.5'
+          memory: 512M
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://localhost:8080/actuator/health/liveness"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+    restart: unless-stopped
 
+  # ──────────────────────────────────────────────────────────────
+  # POSTGRESQL — Base de datos principal
+  # ──────────────────────────────────────────────────────────────
+  postgres:
+    image: postgres:17-alpine
+    container_name: ofni-postgres
+    environment:
+      - POSTGRES_DB=ofni
+      - POSTGRES_USER=${DATABASE_USER:-ofni}
+      - POSTGRES_PASSWORD=${DATABASE_PASSWORD:-ofni}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+    networks:
+      - ofni-net
+    deploy:
+      resources:
+        limits:
+          cpus: '1'
+          memory: 1G
+        reservations:
+          cpus: '0.25'
+          memory: 256M
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DATABASE_USER:-ofni} -d ofni"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    restart: unless-stopped
+
+  # ──────────────────────────────────────────────────────────────
+  # OLLAMA — LLM local (qwen2.5vl:3b para visión, gemma4:e4b para rápido)
+  # ──────────────────────────────────────────────────────────────
+  ollama:
+    image: ollama/ollama:latest
+    container_name: ofni-ollama
+    environment:
+      - OLLAMA_HOST=0.0.0.0
+      - OLLAMA_ORIGINS=*
+    volumes:
+      - ollama-data:/root/.ollama
+    ports:
+      - "11434:11434"
+    networks:
+      - ofni-net
+    deploy:
+      resources:
+        limits:
+          cpus: '4'
+          memory: 8G
+        reservations:
+          cpus: '1'
+          memory: 2G
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://localhost:11434/api/tags"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+    restart: unless-stopped
+    # Para GPU (descomenta si tienes NVIDIA GPU y nvidia-container-toolkit):
+    # deploy:
+    #   resources:
+    #     reservations:
+    #       devices:
+    #         - driver: nvidia
+    #           count: 1
+    #           capabilities: [gpu]
+
+  # ──────────────────────────────────────────────────────────────
+  # WITHOUTBG — Background removal (rembg)
+  # ──────────────────────────────────────────────────────────────
   withoutbg:
     image: danielgatis/rembg:latest
+    container_name: ofni-withoutbg
+    command: ["s", "--host", "0.0.0.0", "--port", "5000"]
     ports:
       - "5000:5000"
-    command: ["s", "--host", "0.0.0.0", "--port", "5000"]
     networks:
       - ofni-net
+    deploy:
+      resources:
+        limits:
+          cpus: '2'
+          memory: 2G
+        reservations:
+          cpus: '0.5'
+          memory: 512M
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://localhost:5000/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    restart: unless-stopped
+
+  # ──────────────────────────────────────────────────────────────
+  # FRONTEND — Angular 19 + Tailwind (servido por Nginx)
+  # ──────────────────────────────────────────────────────────────
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    image: ofni-maker-frontend:latest
+    container_name: ofni-frontend
+    ports:
+      - "80:80"
+    depends_on:
+      backend:
+        condition: service_healthy
+    networks:
+      - ofni-net
+    deploy:
+      resources:
+        limits:
+          cpus: '1'
+          memory: 512M
+        reservations:
+          cpus: '0.25'
+          memory: 128M
+    restart: unless-stopped
+
+  # prometheus:
+  #   image: prom/prometheus:v2.54
+  #   container_name: ofni-prometheus
+  #   command:
+  #     - "--config.file=/etc/prometheus/prometheus.yml"
+  #     - "--storage.tsdb.path=/prometheus"
+  #     - "--web.console.libraries=/etc/prometheus/console_libraries"
+  #     - "--web.console.templates=/etc/prometheus/consoles"
+  #     - "--web.enable-lifecycle"
+  #   volumes:
+  #     - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
+  #     - prometheus-data:/prometheus
+  #   ports:
+  #     - "9090:9090"
+  #   networks:
+  #     - ofni-net
+  #   healthcheck:
+  #     test: ["CMD", "wget", "-q", "--spider", "http://localhost:9090/-/healthy"]
+  #     interval: 15s
+  #     timeout: 5s
+  #     retries: 3
+  #   restart: unless-stopped
+
+  # ──────────────────────────────────────────────────────────────
+  # GRAFANA — Dashboards (opcional)
+  # ──────────────────────────────────────────────────────────────
+  # grafana:
+  #   image: grafana/grafana:11.1
+  #   container_name: ofni-grafana
+  #   environment:
+  #     - GF_SECURITY_ADMIN_USER=admin
+  #     - GF_SECURITY_ADMIN_PASSWORD=${GRAFANA_PASSWORD:-admin}
+  #     - GF_USERS_ALLOW_SIGN_UP=false
+  #   volumes:
+  #     - grafana-data:/var/lib/grafana
+  #     - ./grafana/dashboards:/etc/grafana/provisioning/dashboards:ro
+  #     - ./grafana/datasources:/etc/grafana/provisioning/datasources:ro
+  #   ports:
+  #     - "3000:3000"
+  #   networks:
+  #     - ofni-net
+  #   depends_on:
+  #     - prometheus
+  #   healthcheck:
+  #     test: ["CMD", "wget", "-q", "--spider", "http://localhost:3000/api/health"]
+  #     interval: 15s
+  #     timeout: 5s
+  #     retries: 3
+  #   restart: unless-stopped
 
 networks:
   ofni-net:
     driver: bridge
+    name: ofni-network
+
+volumes:
+  postgres-data:
+    name: ofni-postgres-data
+  ollama-data:
+    name: ofni-ollama-data
+  # prometheus-data:
+  #   name: ofni-prometheus-data
+  # grafana-data:
+  #   name: ofni-grafana-data

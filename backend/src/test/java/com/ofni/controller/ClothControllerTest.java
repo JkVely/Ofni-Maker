@@ -68,7 +68,8 @@ class ClothControllerTest {
             "/uploads/original/img.jpg", "/uploads/processed/img.jpg",
             Category.TSHIRT, Slot.TOP, "algodón",
             List.of("#FFFFFF"), 1, 2, false, false,
-            LocalDateTime.now(), LocalDateTime.now()
+            LocalDateTime.now(), LocalDateTime.now(),
+            "/uploads/original/img.jpg", "/uploads/processed/img.jpg"
         );
 
         var page = new PageImpl<>(List.of(response), PageRequest.of(0, 20), 1);
@@ -97,7 +98,8 @@ class ClothControllerTest {
             "/uploads/original/img.jpg", "/uploads/processed/img.jpg",
             Category.TSHIRT, Slot.TOP, "algodón",
             List.of("#FFFFFF"), 1, 2, false, false,
-            LocalDateTime.now(), LocalDateTime.now()
+            LocalDateTime.now(), LocalDateTime.now(),
+            "/uploads/original/img.jpg", "/uploads/processed/img.jpg"
         );
 
         when(service.save(eq("foto.jpg"), any(byte[].class), eq(42L))).thenReturn(response);

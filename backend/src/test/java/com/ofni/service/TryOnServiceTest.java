@@ -14,6 +14,9 @@ import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
 import org.springframework.test.util.ReflectionTestUtils;
 
+import java.nio.file.Files;
+import java.nio.file.Path;
+
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
@@ -28,20 +31,26 @@ class TryOnServiceTest {
 
     @Test
     @DisplayName("generateTryOn delega en ImageGenerationService")
-    void delegatesToImageGeneration() {
+    void delegatesToImageGeneration() throws Exception {
         var outfit = new OutfitResponse(
             1L, "Outfit test", null, null, null, 20.0, 25.0, null, true,
-            java.util.List.of(), null, null
+            java.util.List.of(), null, null,
+            null
         );
 
         when(imageGeneration.isAvailable()).thenReturn(true);
-        when(imageGeneration.tryOnOutfit("/uploads/persona.jpg", outfit))
+        when(imageGeneration.tryOnOutfit("./uploads/personal/persona.jpg", outfit))
             .thenReturn("/uploads/generated/tryon_1.png");
 
-        var result = service.generateTryOn("/uploads/persona.jpg", outfit);
+        // Crear el archivo personal para que Files.exists() pase
+        var personalDir = Path.of("./uploads/personal");
+        Files.createDirectories(personalDir);
+        Files.write(personalDir.resolve("persona.jpg"), new byte[]{1, 2, 3});
+
+        var result = service.generateTryOn("/uploads/personal/persona.jpg", outfit);
 
         assertEquals("/uploads/generated/tryon_1.png", result);
-        verify(imageGeneration).tryOnOutfit("/uploads/persona.jpg", outfit);
+        verify(imageGeneration).tryOnOutfit("./uploads/personal/persona.jpg", outfit);
     }
 
     @Test
@@ -61,7 +70,8 @@ class TryOnServiceTest {
 
         var outfit = new OutfitResponse(
             1L, "Test", null, null, null, 20.0, 25.0, null, true,
-            java.util.List.of(), null, null
+            java.util.List.of(), null, null,
+            null
         );
 
         assertThrows(org.springframework.web.server.ResponseStatusException.class,

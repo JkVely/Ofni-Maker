@@ -219,7 +219,9 @@ public class OutfitService {
             e.getCategory(), e.getSlot(), e.getMaterial(),
             e.getColorPalette(), e.getWarmthScore(), e.getCoverageScore(),
             e.getFavorite(), e.getLongSleeve(),
-            e.getCreatedAt(), e.getUpdatedAt()
+            e.getCreatedAt(), e.getUpdatedAt(),
+            toPublicUrl(e.getOriginalImagePath()),
+            toPublicUrl(e.getProcessedImagePath())
         );
     }
 
@@ -230,7 +232,21 @@ public class OutfitService {
             e.getMinTemperature(), e.getMaxTemperature(),
             e.getImagePath(), e.getGeneratedByAi(),
             e.getItems().stream().map(this::toClothResponse).toList(),
-            e.getCreatedAt(), e.getUpdatedAt()
+            e.getCreatedAt(), e.getUpdatedAt(),
+            toPublicUrl(e.getImagePath())
         );
+    }
+
+    /**
+     * Convierte una ruta local de archivo en una URL pública accesible vía HTTP.
+     */
+    private String toPublicUrl(String localPath) {
+        if (localPath == null || localPath.isBlank()) return null;
+        var p = java.nio.file.Path.of(localPath);
+        var fileName = p.getFileName();
+        if (fileName == null) return null;
+        var parent = p.getParent();
+        var folder = (parent != null) ? parent.getFileName().toString() : "";
+        return (folder.isBlank() ? "" : "/" + folder) + "/" + fileName;
     }
 }

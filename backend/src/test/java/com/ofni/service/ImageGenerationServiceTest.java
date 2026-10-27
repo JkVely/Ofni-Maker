@@ -50,14 +50,16 @@ class ImageGenerationServiceTest {
             Category.TSHIRT, Slot.TOP, "algodón",
             List.of("#FFFFFF", "#000000"),
             1, 2, false, false,
-            LocalDateTime.now(), LocalDateTime.now()
+            LocalDateTime.now(), LocalDateTime.now(),
+            "/uploads/original/img.jpg", "/uploads/processed/img.jpg"
         );
         return new OutfitResponse(
             1L, "Outfit casual", "Outfit para día de oficina",
             Season.SPRING, Occasion.CASUAL,
             18.0, 24.0, null, true,
             List.of(item),
-            LocalDateTime.now(), LocalDateTime.now()
+            LocalDateTime.now(), LocalDateTime.now(),
+            null
         );
     }
 

@@ -263,7 +263,23 @@ public class ClothService {
             e.getCategory(), e.getSlot(), e.getMaterial(),
             e.getColorPalette(), e.getWarmthScore(), e.getCoverageScore(),
             e.getFavorite(), e.getLongSleeve(),
-            e.getCreatedAt(), e.getUpdatedAt()
+            e.getCreatedAt(), e.getUpdatedAt(),
+            toPublicUrl(e.getOriginalImagePath()),
+            toPublicUrl(e.getProcessedImagePath())
         );
+    }
+
+    /**
+     * Convierte una ruta local de archivo (ej. /app/uploads/original/x.jpg)
+     * en una URL pública accesible vía HTTP (ej. /uploads/original/x.jpg).
+     */
+    private String toPublicUrl(String localPath) {
+        if (localPath == null || localPath.isBlank()) return null;
+        var p = java.nio.file.Path.of(localPath);
+        var fileName = p.getFileName();
+        if (fileName == null) return null;
+        var parent = p.getParent();
+        var folder = (parent != null) ? parent.getFileName().toString() : "";
+        return (folder.isBlank() ? "" : "/" + folder) + "/" + fileName;
     }
 }

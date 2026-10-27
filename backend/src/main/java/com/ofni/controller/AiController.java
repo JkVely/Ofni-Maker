@@ -89,11 +89,11 @@ public class AiController {
     public ResponseEntity<Map<String, Object>> tryOnOutfit(
         @RequestBody Map<String, Object> request) {
 
-        var inputImagePath = (String) request.get("inputImagePath");
+        var inputImageUrl = (String) request.get("inputImageUrl");
         var outfitId = (Number) request.get("outfitId");
 
-        if (inputImagePath == null) {
-            throw new ResponseStatusException(BAD_REQUEST, "inputImagePath es requerido");
+        if (inputImageUrl == null) {
+            throw new ResponseStatusException(BAD_REQUEST, "inputImageUrl es requerido");
         }
         if (outfitId == null) {
             throw new ResponseStatusException(BAD_REQUEST, "outfitId es requerido");
@@ -106,7 +106,7 @@ public class AiController {
 
         var result = new LinkedHashMap<String, Object>();
         result.put("status", "queued");
-        result.put("inputImagePath", inputImagePath);
+        result.put("inputImageUrl", inputImageUrl);
         result.put("outfitId", outfitId);
         result.put("available", tryOnService.isAvailable());
         result.put("message", "Try-on en cola. ComfyUI procesará la imagen localmente.");

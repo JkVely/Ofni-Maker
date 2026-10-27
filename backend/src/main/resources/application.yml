@@ -78,6 +78,17 @@ app:
   ai:
     default-model: onnx  # onnx | ollama-vision | ollama-fast | yolov8n-cls-quantized
     available-models: onnx,ollama-vision,ollama-fast,yolov8n-cls-quantized
+    image:
+      enabled: true
+      provider: comfyui  # comfyui | stable-diffusion | disabled
+      base-url: http://comfyui:8188
+      model: unsloth/Qwen-Image-2.1-GGUF
+      quantization: Q4_K_M
+      width: 1024
+      height: 1024
+      steps: 20
+      guidance: 3.5
+      try-on-enabled: true
 
 # Resilience4j Circuit Breaker
 resilience4j.circuitbreaker:

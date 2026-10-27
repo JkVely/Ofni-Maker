@@ -77,6 +77,16 @@ public class AiModelService {
             "local",
             "../ai-models/training/yolov8n-cls-quantized.onnx"
         ));
+        register(new AiModelInfo(
+            "qwen-image-2-1-quantized",
+            ModelType.IMAGE_GENERATION,
+            "Qwen-Image-2.1 (Q4_K_M quantized)",
+            "Generación de imagen local para outfits y try-on virtual vía ComfyUI",
+            4600L,
+            false, // se instala en ComfyUI por separado
+            "local",
+            "http://comfyui:8188"
+        ));
     }
 
     private void register(AiModelInfo info) {

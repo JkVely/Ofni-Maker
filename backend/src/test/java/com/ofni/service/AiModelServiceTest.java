@@ -27,7 +27,7 @@ class AiModelServiceTest {
     void listModels() {
         var service = new AiModelService();
         var models = service.listModels();
-        assertEquals(4, models.size());
+        assertEquals(5, models.size());
         assertTrue(models.stream().anyMatch(m -> m.id().equals("onnx")));
         assertTrue(models.stream().anyMatch(m -> m.id().equals("ollama-vision")));
         assertTrue(models.stream().anyMatch(m -> m.id().equals("ollama-fast")));

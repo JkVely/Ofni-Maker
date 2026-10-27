@@ -51,6 +51,7 @@ services:
       - DATABASE_PASSWORD=${DATABASE_PASSWORD:-ofni}
       - OLLAMA_BASE_URL=http://ollama:11434
       - WITHOUTBG_BASE_URL=http://withoutbg:5000
+      - COMFYUI_BASE_URL=http://comfyui:8188
     volumes:
       - ./uploads:/app/uploads
       - ./data:/app/data
@@ -59,9 +60,11 @@ services:
       postgres:
         condition: service_healthy
       withoutbg:
-        condition: service_healthy
+        condition: service_started
       ollama:
-        condition: service_healthy
+        condition: service_started
+      comfyui:
+        condition: service_started
     networks:
       - ofni-net
     deploy:
@@ -177,6 +180,48 @@ services:
       retries: 3
       start_period: 10s
     restart: unless-stopped
+
+  # ──────────────────────────────────────────────────────────────
+  # COMFYUI — Generación de imagen local (Qwen-Image-2.1 quantizado)
+  # y Virtual Try-On (FLUX VTON / CatVitOn)
+  # ──────────────────────────────────────────────────────────────
+  comfyui:
+    image: comfyanonymous/ComfyUI:latest
+    container_name: ofni-comfyui
+    environment:
+      - TORCH_CUDA_ARCH_LIST=8.0 9.0
+    ports:
+      - "8188:8188"
+    volumes:
+      - ./comfyui/models:/root/ComfyUI/models
+      - ./comfyui/input:/root/ComfyUI/input
+      - ./comfyui/output:/root/ComfyUI/output
+      - ./comfyui/custom_nodes:/root/ComfyUI/custom_nodes
+    networks:
+      - ofni-net
+    deploy:
+      resources:
+        limits:
+          cpus: '4'
+          memory: 12G
+        reservations:
+          cpus: '1'
+          memory: 4G
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://localhost:8188/system_stats"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 90s
+    restart: unless-stopped
+    # Para GPU NVIDIA (descomenta si tienes nvidia-container-toolkit):
+    # deploy:
+    #   resources:
+    #     reservations:
+    #       devices:
+    #         - driver: nvidia
+    #           count: 1
+    #           capabilities: [gpu]
 
   # ──────────────────────────────────────────────────────────────
   # FRONTEND — Angular 19 + Tailwind (servido por Nginx)

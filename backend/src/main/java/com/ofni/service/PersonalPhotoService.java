@@ -40,9 +40,14 @@ public class PersonalPhotoService {
 
     public Path getPersonalPhoto(Long userId) {
         var personalDir = Path.of(uploadDirStr, "personal");
+        var prefix = userId.toString();
         try (var stream = Files.list(personalDir)) {
             return stream
-                .filter(p -> p.getFileName().toString().startsWith(userId + "_"))
+                .filter(p -> {
+                    var fileName = p.getFileName().toString();
+                    int sep = fileName.indexOf('_');
+                    return sep > 0 && fileName.substring(0, sep).equals(prefix);
+                })
                 .findFirst()
                 .orElse(null);
         } catch (Exception e) {

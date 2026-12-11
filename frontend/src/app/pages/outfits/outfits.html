@@ -1,0 +1,65 @@
+<main class="closet-page product-page">
+  <section class="closet-heading">
+    <div>
+      <p class="eyebrow"><span class="red-dot"></span> COMBINACIONES GUARDADAS</p>
+      <h1>Looks para<br><em>volver a usar.</em></h1>
+      <p class="heading-deck">Tus outfits favoritos y propuestas creadas a partir de tu armario.</p>
+    </div>
+    <div class="closet-count"><strong>{{ outfits.length | number:'2.0' }}</strong><span>LOOKS<br>GUARDADOS</span></div>
+  </section>
+
+  <section class="outfit-builder">
+    <div class="builder-label"><span>NUEVA COMBINACIÓN</span><span>01 — PLAN</span></div>
+    <div class="builder-controls">
+      <label for="occasion">¿Cuál es tu plan?</label>
+      <select id="occasion" [(ngModel)]="occasion">
+        <option *ngFor="let item of occasions" [value]="item.id">{{ item.label }}</option>
+      </select>
+      <button class="button-primary" type="button" (click)="generate()" [disabled]="busy"><span>{{ busy ? 'Buscando…' : 'Generar look' }}</span><span>↗</span></button>
+    </div>
+  </section>
+
+  <div class="upload-progress" *ngIf="loading && !outfits.length"><span></span> Cargando tus combinaciones…</div>
+
+  <div class="looks-list" *ngIf="outfits.length; else noLooks">
+    <article *ngFor="let outfit of outfits" class="saved-look-card">
+      <div class="saved-look-main">
+        <span class="saved-look-seal">装</span>
+        <span><strong>{{ outfit.name }}</strong><small>{{ outfit.occasion || 'Sin ocasión' }} · {{ outfit.items.length }} prendas</small></span>
+      </div>
+      <div class="saved-look-items">
+        <span *ngFor="let item of outfit.items">{{ item.name }} <small>({{ item.category | categoryLabel }})</small></span>
+      </div>
+      <div class="outfit-item-strip" *ngIf="outfit.id === tryOnOutfitId || (tryOnResultUrl && outfit.id === tryOnOutfitId)">
+      </div>
+      <img *ngIf="tryOnResultUrl && outfit.id === tryOnOutfitId" [src]="tryOnResultUrl" alt="Prueba virtual" class="tryon-result" (error)="onImageError($event)">
+      <div class="saved-look-actions">
+        <button type="button" (click)="generateImage(outfit)" [disabled]="generatingImageId === outfit.id || !imageStatus?.available"
+          [attr.title]="imageStatus?.available ? 'Crear imagen con IA local' : 'Activa ComfyUI para generar imágenes'">
+          {{ generatingImageId === outfit.id ? 'En cola…' : 'Generar imagen' }}
+        </button>
+        <label class="tryon-upload-inline" [class.is-disabled]="tryOnOutfitId === outfit.id">
+          {{ tryOnOutfitId === outfit.id ? 'Procesando…' : 'Probar virtualmente' }}
+          <input type="file" accept="image/jpeg,image/png,image/webp" class="visually-hidden" [disabled]="tryOnOutfitId === outfit.id" (change)="onTryOnPhoto($event, outfit)">
+        </label>
+        <button type="button" class="delete-look" (click)="remove(outfit)">Eliminar</button>
+      </div>
+    </article>
+  </div>
+
+  <ng-template #noLooks>
+    <div class="empty-closet" *ngIf="!loading">
+      <span class="empty-symbol">✳</span>
+      <h2>Todavía no hay looks guardados.</h2>
+      <p>Genera una combinación con el plan de arriba, o súbela desde tu armario.</p>
+      <a class="button-primary" routerLink="/closet"><span>Ir a mis prendas</span><span>↗</span></a>
+    </div>
+  </ng-template>
+
+  <p class="ai-note" *ngIf="imageStatus">IA de imagen: {{ imageStatus.available ? 'disponible' : 'ComfyUI sin conexión' }}</p>
+
+  <div *ngIf="error || notice" class="notice-bar" [class.is-error]="error" role="status">
+    <span>{{ error || notice }}</span>
+    <button type="button" aria-label="Cerrar aviso" (click)="error = ''; notice = ''">×</button>
+  </div>
+</main>

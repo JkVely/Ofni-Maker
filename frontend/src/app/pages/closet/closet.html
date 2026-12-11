@@ -1,0 +1,86 @@
+<main class="closet-page product-page">
+  <section class="closet-heading">
+    <div>
+      <p class="eyebrow"><span class="red-dot"></span> TU ARCHIVO PERSONAL</p>
+      <h1>Tus prendas,<br><em>en orden.</em></h1>
+      <p class="heading-deck">Clasificadas por tipo, color y abrigo. Todo lo que ya tienes, fácil de encontrar.</p>
+    </div>
+    <div class="closet-count"><strong>{{ totalGarments | number:'2.0' }}</strong><span>PIEZAS<br>EN TU ARMARIO</span><span class="count-flower">✳</span></div>
+  </section>
+
+  <div class="closet-tools">
+    <div class="filter-list" aria-label="Filtrar por tipo">
+      <button *ngFor="let category of categories" type="button" [class.active]="activeFilter === category.id" (click)="activeFilter = category.id">
+        {{ category.label }}<span *ngIf="category.id === 'ALL'">{{ totalGarments }}</span>
+      </button>
+    </div>
+    <div class="closet-actions">
+      <label class="search-box"><span aria-hidden="true">⌕</span><input type="search" [(ngModel)]="search" placeholder="Buscar prendas…" aria-label="Buscar prendas"></label>
+      <button type="button" class="button-primary upload-button" (click)="showAddPanel = !showAddPanel"><span>Añadir prenda</span><span>＋</span></button>
+    </div>
+  </div>
+
+  <div class="add-panel" *ngIf="showAddPanel">
+    <div><strong>¿Cómo quieres añadirla?</strong><small>Una foto clara y frontal ayuda a clasificarla mejor.</small></div>
+    <div class="add-panel-actions">
+      <button type="button" (click)="addGarment('camera')">◎ &nbsp; Abrir cámara</button>
+      <button type="button" (click)="addGarment('gallery')">▧ &nbsp; Elegir una foto</button>
+      <button type="button" class="cancel-add" (click)="showAddPanel = false">Cancelar</button>
+    </div>
+  </div>
+
+  <input #galleryInput type="file" accept="image/jpeg,image/png,image/webp" class="visually-hidden" (change)="onFileSelected($event)">
+  <input #cameraInput type="file" accept="image/jpeg,image/png,image/webp" capture="environment" class="visually-hidden" (change)="onFileSelected($event)">
+
+  <div class="manual-look-panel" *ngIf="selectedGarmentIds.length">
+    <label for="manual-look-name">Nombre del look</label>
+    <input id="manual-look-name" [(ngModel)]="manualOutfitName" maxlength="100">
+    <span>{{ selectedGarmentIds.length }} prendas seleccionadas</span>
+    <button class="button-primary" type="button" (click)="createManualOutfit()"><span>Crear combinación</span><span>↗</span></button>
+    <button class="clear-selection" type="button" (click)="selectedGarmentIds = []">Cancelar</button>
+  </div>
+
+  <div class="upload-progress" *ngIf="uploading"><span></span> Analizando imagen y añadiendo prenda…</div>
+  <div class="upload-progress" *ngIf="loading && !garments.length"><span></span> Cargando tu armario…</div>
+
+  <div class="garment-grid" *ngIf="filteredGarments.length; else emptyCloset">
+    <article class="garment-card" *ngFor="let item of filteredGarments">
+      <div class="garment-image" role="img" [attr.aria-label]="'Foto de ' + item.name">
+        <img *ngIf="itemImage(item) as src" [src]="src" [alt]="item.name" (error)="onImageError($event, item)">
+        <div *ngIf="!itemImage(item)" class="garment-placeholder"><span>{{ item.category | categoryLabel }}</span><span class="placeholder-kanji">衣</span></div>
+        <span class="garment-number">{{ item.slot | slotLabel }}</span>
+        <button type="button" class="favorite-button" [class.favorited]="item.favorite" [attr.aria-label]="item.favorite ? 'Quitar de favoritos' : 'Añadir a favoritos'" (click)="toggleFavorite(item)">{{ item.favorite ? '♥' : '♡' }}</button>
+        <button type="button" class="remove-item" [attr.aria-label]="'Retirar ' + item.name" (click)="removeGarment(item)">×</button>
+        <button type="button" class="select-garment" [class.is-selected]="selectedGarmentIds.includes(item.id)" (click)="toggleSelection(item)">{{ selectedGarmentIds.includes(item.id) ? '✓ En el look' : '+ Añadir al look' }}</button>
+      </div>
+      <div class="garment-meta">
+        <div>
+          <h3>{{ item.name }}</h3>
+          <p>{{ item.category | categoryLabel }}<ng-container *ngIf="item.material"> · {{ item.material }}</ng-container></p>
+          <p *ngIf="item.warmthScore">Abrigo {{ item.warmthScore }}/5</p>
+        </div>
+        <span class="garment-swatch" [style.background]="item.colorPalette?.[0] || '#c5b8a6'"></span>
+      </div>
+    </article>
+  </div>
+
+  <ng-template #emptyCloset>
+    <div class="empty-closet" *ngIf="!loading">
+      <span class="empty-symbol">○</span>
+      <h2>{{ search ? 'No encontramos esa prenda.' : 'Tu armario empieza con una foto.' }}</h2>
+      <p>{{ search ? 'Prueba con otro nombre o cambia el filtro.' : 'Haz una foto o elige una de tu galería. La IA detectará su tipo, colores y abrigo.' }}</p>
+      <button *ngIf="!search" class="button-primary" type="button" (click)="showAddPanel = true"><span>Añadir mi primera prenda</span><span>↗</span></button>
+    </div>
+  </ng-template>
+
+  <div class="pagination" *ngIf="totalPages > 1">
+    <button type="button" [disabled]="page === 0" (click)="load(page - 1)">← Anterior</button>
+    <span>Página {{ page + 1 }} de {{ totalPages }}</span>
+    <button type="button" [disabled]="page + 1 >= totalPages" (click)="load(page + 1)">Siguiente →</button>
+  </div>
+
+  <div *ngIf="error || notice" class="notice-bar" [class.is-error]="error" role="status">
+    <span>{{ error || notice }}</span>
+    <button type="button" aria-label="Cerrar aviso" (click)="error = ''; notice = ''">×</button>
+  </div>
+</main>

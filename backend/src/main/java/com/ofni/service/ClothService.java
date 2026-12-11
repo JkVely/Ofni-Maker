@@ -280,6 +280,6 @@ public class ClothService {
         if (fileName == null) return null;
         var parent = p.getParent();
         var folder = (parent != null) ? parent.getFileName().toString() : "";
-        return (folder.isBlank() ? "" : "/" + folder) + "/" + fileName;
+        return "/uploads" + (folder.isBlank() ? "" : "/" + folder) + "/" + fileName;
     }
 }

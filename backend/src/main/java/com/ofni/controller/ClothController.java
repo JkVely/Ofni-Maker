@@ -4,6 +4,7 @@ import com.ofni.dto.ClothRequest;
 import com.ofni.dto.ClothResponse;
 import com.ofni.security.UserPrincipal;
 import com.ofni.service.ClothService;
+import com.ofni.util.ImageUploadValidator;
 import jakarta.validation.Valid;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -29,6 +30,7 @@ public class ClothController {
     public ResponseEntity<ClothResponse> upload(
         @RequestParam("image") MultipartFile image
     ) throws java.io.IOException {
+        ImageUploadValidator.validate(image);
         var user = currentUser();
         var response = service.save(
             image.getOriginalFilename(),

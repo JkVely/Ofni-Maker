@@ -3,6 +3,9 @@ package com.ofni.security;
 import com.ofni.config.CorrelationIdFilter;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.Profile;
+import org.springframework.core.annotation.Order;
+import org.springframework.http.HttpMethod;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
@@ -21,6 +24,20 @@ public class SecurityConfig {
     }
 
     @Bean
+    @Order(1)
+    @Profile("local")
+    SecurityFilterChain h2ConsoleChain(HttpSecurity http) throws Exception {
+        return http
+            .securityMatcher("/h2-console/**")
+            .csrf(c -> c.disable())
+            .cors(c -> {})
+            .headers(h -> h.frameOptions(f -> f.sameOrigin()))
+            .authorizeHttpRequests(a -> a.anyRequest().permitAll())
+            .build();
+    }
+
+    @Bean
+    @Order(2)
     SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
         return http
             .csrf(c -> c.disable())
@@ -28,9 +45,9 @@ public class SecurityConfig {
             .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .authorizeHttpRequests(a -> a
                 .requestMatchers("/api/auth/**").permitAll()
-                .requestMatchers("/api/ai/**").permitAll()
+                .requestMatchers(HttpMethod.GET, "/api/ai/image-generation/status").permitAll()
+                .requestMatchers("/api/ai/**").authenticated()
                 .requestMatchers("/actuator/health", "/actuator/info", "/actuator/prometheus").permitAll()
-                .requestMatchers("/h2-console/**").permitAll()
                 .requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll()
                 .anyRequest().authenticated()
             )

@@ -92,7 +92,8 @@ class ClothControllerTest {
     void uploadCloth() throws Exception {
         setupAuth(42L);
 
-        var file = new MockMultipartFile("image", "foto.jpg", MediaType.IMAGE_JPEG_VALUE, new byte[]{1, 2, 3});
+        var jpegBytes = new byte[]{(byte) 0xFF, (byte) 0xD8, (byte) 0xFF, (byte) 0xE0};
+        var file = new MockMultipartFile("image", "foto.jpg", MediaType.IMAGE_JPEG_VALUE, jpegBytes);
         var response = new ClothResponse(
             1L, "Remera", "Una remera",
             "/uploads/original/img.jpg", "/uploads/processed/img.jpg",
@@ -110,6 +111,6 @@ class ClothControllerTest {
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.name").value("Remera"));
 
-        verify(service).save("foto.jpg", new byte[]{1, 2, 3}, 42L);
+        verify(service).save("foto.jpg", jpegBytes, 42L);
     }
 }

@@ -1,0 +1,90 @@
+<main class="home-page product-page">
+  <section class="daily-heading">
+    <div>
+      <p class="eyebrow"><span class="red-dot"></span> TU ARMARIO, A PUNTO</p>
+      <h1>¿Qué te<br><em>pones hoy?</em></h1>
+      <p class="heading-deck">Elige el plan y el clima; tu ropa hará el resto. Cada propuesta parte de tus propias prendas.</p>
+    </div>
+    <div class="weather-note">
+      <span class="weather-sun">☼</span>
+      <strong *ngIf="weatherValue as w">{{ w.temperature }}<small>{{ w.unit }}</small></strong>
+      <strong *ngIf="!weatherValue">—<small>°C</small></strong>
+      <span>{{ weatherValue ? 'EN TU UBICACIÓN' : 'CLIMA SIN DATOS' }}<br>
+        <button class="text-button" type="button" (click)="refreshWeather()">{{ weatherValue ? 'Actualizar' : 'Compartir ubicación' }}</button>
+      </span>
+    </div>
+  </section>
+
+  <section class="outfit-builder">
+    <div class="builder-label"><span>ARMA TU DÍA</span><span>01 — PREFERENCIAS</span></div>
+    <div class="builder-controls">
+      <label for="occasion">¿Cuál es tu plan?</label>
+      <select id="occasion" [(ngModel)]="occasion">
+        <option *ngFor="let item of occasions" [value]="item.id">{{ item.label }}</option>
+      </select>
+      <button class="button-primary" type="button" (click)="generateOutfit()" [disabled]="busy || garmentCount === 0">
+        <span>{{ busy ? 'Buscando combinación…' : 'Proponer un look' }}</span><span>↗</span>
+      </button>
+    </div>
+    <p class="builder-help" *ngIf="garmentCount === 0">Añade prendas para empezar. La recomendación usará solo lo que tienes en tu armario.</p>
+    <p class="builder-help" *ngIf="garmentCount > 0">{{ garmentCount }} prendas disponibles <span *ngIf="weatherValue as w">· clima {{ w.temperature }}{{ w.unit }}</span></p>
+  </section>
+
+  <div class="upload-progress" *ngIf="loading"><span></span> Cargando tu armario…</div>
+
+  <section class="outfit-result" *ngIf="currentOutfit as outfit; else noOutfit">
+    <div class="outfit-main">
+      <div class="outfit-art">
+        <div class="outfit-image-placeholder">
+          <img *ngIf="tryOnImageUrl as src" [src]="src" alt="Prueba virtual" (error)="onImageError($event)">
+          <span class="kanji-mark" *ngIf="!tryOnImageUrl">装</span>
+          <span class="art-caption">{{ outfit.generatedByAi ? 'SELECCIÓN IA' : 'TU COMBINACIÓN' }}</span>
+          <div class="outfit-item-strip">
+            <div *ngFor="let item of outfit.items" class="outfit-item-image">
+              <img *ngIf="itemImage(item) as src" [src]="src" [alt]="item.name" (error)="onImageError($event)">
+              <span *ngIf="!itemImage(item)">{{ item.category | categoryLabel }}</span>
+            </div>
+          </div>
+        </div>
+        <div class="outfit-side-note">OFNI / LOOK {{ outfit.id | number:'2.0' }}</div>
+      </div>
+      <div class="outfit-detail">
+        <p class="spread-kicker">{{ outfit.occasion || occasion }} <span>— {{ outfit.items.length }} PRENDAS</span></p>
+        <h2>{{ outfit.name }}</h2>
+        <p class="outfit-description">{{ outfit.description || 'Una combinación creada a partir de tus prendas y tu plan.' }}</p>
+        <div class="look-list">
+          <div *ngFor="let item of outfit.items" class="look-row">
+            <span class="look-swatch" [style.background]="item.colorPalette?.[0] || '#c9bca5'"></span>
+            <span>{{ item.name }}<small>{{ item.category | categoryLabel }}<ng-container *ngIf="item.material"> · {{ item.material }}</ng-container></small></span>
+          </div>
+        </div>
+        <div class="spread-actions">
+          <button class="save-look" type="button" [disabled]="!imageStatus?.available || generatingImage" (click)="generateImage(outfit)"
+            [attr.title]="imageStatus?.available ? 'Crear imagen con IA local' : 'Activa ComfyUI para generar imágenes'">
+            <span>{{ generatingImage ? 'En cola…' : 'Imagen IA' }}</span>
+          </button>
+          <label class="button-primary tryon-upload" [class.is-disabled]="tryingOn">
+            <span>{{ tryingOn ? 'Procesando…' : '¿Cómo se vería en mí?' }}</span><span>◎</span>
+            <input type="file" accept="image/jpeg,image/png,image/webp" class="visually-hidden" [disabled]="tryingOn" (change)="onTryOnPhoto($event, outfit)">
+          </label>
+        </div>
+        <p class="ai-note" *ngIf="imageStatus">IA de imagen: {{ imageStatus.available ? 'disponible' : 'ComfyUI sin conexión' }}</p>
+        <p class="ai-note" *ngIf="tryOnPreview && !tryOnImageUrl">Usamos tu foto para la prueba virtual.</p>
+      </div>
+    </div>
+  </section>
+
+  <ng-template #noOutfit>
+    <section class="empty-closet daily-empty" *ngIf="!loading">
+      <span class="empty-symbol">✳</span>
+      <h2>Tu primera combinación empieza con tus prendas.</h2>
+      <p>Sube algunas piezas y OFNI buscará un look según tu plan y la temperatura local.</p>
+      <a class="button-primary" routerLink="/closet"><span>Añadir prendas</span><span>↗</span></a>
+    </section>
+  </ng-template>
+
+  <div *ngIf="error || notice" class="notice-bar" [class.is-error]="error" role="status">
+    <span>{{ error || notice }}</span>
+    <button type="button" aria-label="Cerrar aviso" (click)="error = ''; notice = ''">×</button>
+  </div>
+</main>

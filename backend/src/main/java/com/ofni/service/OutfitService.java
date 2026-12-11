@@ -4,6 +4,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -17,6 +19,8 @@ import com.ofni.model.ClothEntity;
 import com.ofni.model.OutfitEntity;
 import com.ofni.repository.ClothRepository;
 import com.ofni.repository.OutfitRepository;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 
 import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.ObjectMapper;
@@ -24,6 +28,8 @@ import tools.jackson.databind.ObjectMapper;
 @Service
 @Transactional
 public class OutfitService {
+
+    private static final Logger log = LoggerFactory.getLogger(OutfitService.class);
 
     private final OutfitRepository outfitRepository;
     private final ClothRepository clothRepository;
@@ -80,9 +86,16 @@ public class OutfitService {
 
         var aiResponse = ollama.generateOutfit(
             candidateResponses, request.occasion(), weather.temperature());
+        log.info("AI response: {}", aiResponse);
 
         var selectedIds = parseSelectedIds(aiResponse);
-        var items = clothRepository.findAllById(selectedIds);
+        log.info("Parsed IDs: {}", selectedIds);
+        var validIds = candidates.stream()
+            .map(ClothEntity::getId)
+            .filter(selectedIds::contains)
+            .toList();
+        log.info("Valid IDs (in candidates): {}", validIds);
+        var items = clothRepository.findAllById(validIds);
         if (items.stream().anyMatch(c -> !c.getUserId().equals(userId))) {
             throw new ResourceNotFoundException("Cloth", 0L);
         }
@@ -112,8 +125,8 @@ public class OutfitService {
     }
 
     @Transactional(readOnly = true)
-    public List<OutfitResponse> findAllByUser(Long userId) {
-        return outfitRepository.findByUserId(userId).stream().map(this::toResponse).toList();
+    public Page<OutfitResponse> findAllByUser(Long userId, Pageable pageable) {
+        return outfitRepository.findByUserId(userId, pageable).map(this::toResponse);
     }
 
     @Transactional(readOnly = true)
@@ -132,7 +145,7 @@ public class OutfitService {
         outfitRepository.delete(outfit);
     }
 
-    private void validateOutfit(List<ClothEntity> items) {
+    void validateOutfit(List<ClothEntity> items) {
         if (items.size() < 3) {
             throw new InvalidOutfitException(
                 "Outfit must have at least 3 items (top, bottom, footwear)");
@@ -167,10 +180,14 @@ public class OutfitService {
         if (json == null) return new ArrayList<>();
         try {
             Map<String, Object> map = mapper.readValue(json, new TypeReference<>() {});
-            @SuppressWarnings("unchecked")
-            var ids = (List<Integer>) map.get("selected_ids");
-            if (ids == null) return new ArrayList<>();
-            return ids.stream().map(Long::valueOf).toList();
+            var raw = map.get("selected_ids");
+            if (raw == null) return new ArrayList<>();
+            if (raw instanceof List<?> list) {
+                return list.stream()
+                    .map(v -> v instanceof Number n ? n.longValue() : Long.valueOf(v.toString()))
+                    .toList();
+            }
+            return new ArrayList<>();
         } catch (Exception e) {
             return new ArrayList<>();
         }
@@ -202,7 +219,9 @@ public class OutfitService {
             e.getCategory(), e.getSlot(), e.getMaterial(),
             e.getColorPalette(), e.getWarmthScore(), e.getCoverageScore(),
             e.getFavorite(), e.getLongSleeve(),
-            e.getCreatedAt(), e.getUpdatedAt()
+            e.getCreatedAt(), e.getUpdatedAt(),
+            toPublicUrl(e.getOriginalImagePath()),
+            toPublicUrl(e.getProcessedImagePath())
         );
     }
 
@@ -213,7 +232,21 @@ public class OutfitService {
             e.getMinTemperature(), e.getMaxTemperature(),
             e.getImagePath(), e.getGeneratedByAi(),
             e.getItems().stream().map(this::toClothResponse).toList(),
-            e.getCreatedAt(), e.getUpdatedAt()
+            e.getCreatedAt(), e.getUpdatedAt(),
+            toPublicUrl(e.getImagePath())
         );
+    }
+
+    /**
+     * Convierte una ruta local de archivo en una URL pública accesible vía HTTP.
+     */
+    private String toPublicUrl(String localPath) {
+        if (localPath == null || localPath.isBlank()) return null;
+        var p = java.nio.file.Path.of(localPath);
+        var fileName = p.getFileName();
+        if (fileName == null) return null;
+        var parent = p.getParent();
+        var folder = (parent != null) ? parent.getFileName().toString() : "";
+        return (folder.isBlank() ? "" : "/" + folder) + "/" + fileName;
     }
 }

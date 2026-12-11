@@ -13,3 +13,25 @@ spring:
   h2:
     console:
       enabled: false
+
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+    baseline-on-migrate: true
+    validate-on-migrate: true
+
+app:
+  onnx:
+    model-path: /app/models/fashionpedia_yolos.onnx
+  uploads:
+    directory: /app/uploads
+  ollama:
+    base-url: ${OLLAMA_BASE_URL:http://localhost:11434}
+    model-fallback: qwen2.5vl:3b
+  withoutbg:
+    base-url: ${WITHOUTBG_BASE_URL:http://localhost:5000}
+    enabled: true
+
+  jwt:
+    secret: ${JWT_SECRET}
+    expiration: ${JWT_EXPIRATION:86400000}

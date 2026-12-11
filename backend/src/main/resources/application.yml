@@ -7,14 +7,57 @@ spring:
     properties:
       hibernate:
         format_sql: true
+        ddl-auto: validate  # Flyway maneja el schema
 
   servlet:
     multipart:
       max-file-size: 20MB
       max-request-size: 20MB
 
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+    baseline-on-migrate: true
+    baseline-version: 0
+    validate-on-migrate: true
+
 server:
   port: 8080
+
+# Springdoc OpenAPI (Swagger UI en /swagger-ui.html, OpenAPI JSON en /v3/api-docs)
+springdoc:
+  api-docs:
+    path: /v3/api-docs
+    enabled: true
+  swagger-ui:
+    path: /swagger-ui.html
+    enabled: true
+    operations-sorter: method
+    tags-sorter: alpha
+    try-it-out-enabled: true
+  packages-to-scan: com.ofni.controller
+  paths-to-match: /api/**
+  default-produces-media-type: application/json
+  default-consumes-media-type: application/json
+
+# Actuator + Prometheus
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus,metrics,loggers
+      base-path: /actuator
+  endpoint:
+    health:
+      show-details: always
+      probes:
+        enabled: true
+  metrics:
+    export:
+      prometheus:
+        enabled: true
+    tags:
+      application: ${spring.application.name}
 
 app:
   onnx:
@@ -26,11 +69,43 @@ app:
     model-vision: qwen2.5vl:3b
   uploads:
     directory: ./uploads
-
   withoutbg:
     base-url: http://localhost:5000
     enabled: false
-
   jwt:
-    secret: ${JWT_SECRET:OfniMaker2024SuperSecretKeyForJWTTokensChangeInProduction!}
+    secret: ${JWT_SECRET}
     expiration: ${JWT_EXPIRATION:86400000}
+  ai:
+    default-model: onnx  # onnx | ollama-vision | ollama-fast | yolov8n-cls-quantized
+    available-models: onnx,ollama-vision,ollama-fast,yolov8n-cls-quantized
+    image:
+      enabled: true
+      provider: comfyui  # comfyui | stable-diffusion | disabled
+      base-url: http://comfyui:8188
+      model: unsloth/Qwen-Image-2.1-GGUF
+      quantization: Q4_K_M
+      width: 1024
+      height: 1024
+      steps: 20
+      guidance: 3.5
+      try-on-enabled: true
+
+# Resilience4j Circuit Breaker
+resilience4j.circuitbreaker:
+  configs:
+    default:
+      slidingWindowSize: 10
+      minimumNumberOfCalls: 5
+      permittedNumberOfCallsInHalfOpenState: 3
+      automaticTransitionFromOpenToHalfOpenEnabled: true
+      waitDurationInOpenState: 30s
+      failureRateThreshold: 50
+      recordExceptions:
+        - org.springframework.web.client.RestClientException
+        - java.io.IOException
+        - java.net.ConnectException
+  instances:
+    ollama:
+      baseConfig: default
+    withoutbg:
+      baseConfig: default

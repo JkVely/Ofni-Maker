@@ -17,32 +17,40 @@ import com.ofni.model.Category;
 import com.ofni.model.ClothEntity;
 import com.ofni.model.Slot;
 import com.ofni.repository.ClothRepository;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 
 @Service
 @Transactional
 public class ClothService {
 
+    @Value("${app.uploads.directory}")
+    private String uploadDirStr;
+
+    private Path uploadDir;
     private final ClothRepository repository;
     private final FashionpediaService fashionpedia;
     private final ColorExtractionService colors;
     private final OllamaClient ollama;
     private final BackgroundRemovalService backgroundRemoval;
-    private final Path uploadDir;
 
     public ClothService(
         ClothRepository repository,
         FashionpediaService fashionpedia,
         ColorExtractionService colors,
         OllamaClient ollama,
-        BackgroundRemovalService backgroundRemoval,
-        @Value("${app.uploads.directory}") String uploadDir
+        BackgroundRemovalService backgroundRemoval
     ) {
         this.repository = repository;
         this.fashionpedia = fashionpedia;
         this.colors = colors;
         this.ollama = ollama;
         this.backgroundRemoval = backgroundRemoval;
-        this.uploadDir = Path.of(uploadDir);
+    }
+
+    @jakarta.annotation.PostConstruct
+    void initUploadDir() {
+        this.uploadDir = Path.of(uploadDirStr);
     }
 
     public ClothResponse save(String originalFilename, byte[] imageBytes, Long userId) {
@@ -217,8 +225,8 @@ public class ClothService {
     }
 
     @Transactional(readOnly = true)
-    public List<ClothResponse> findAllByUser(Long userId) {
-        return repository.findByUserId(userId).stream().map(this::toResponse).toList();
+    public Page<ClothResponse> findAllByUser(Long userId, Pageable pageable) {
+        return repository.findByUserId(userId, pageable).map(this::toResponse);
     }
 
     @Transactional(readOnly = true)
@@ -233,8 +241,8 @@ public class ClothService {
 
     @Transactional(readOnly = true)
     public List<ClothResponse> findBySlot(String slot, Long userId) {
-        return repository.findByUserId(userId).stream()
-            .filter(c -> c.getSlot().name().equalsIgnoreCase(slot))
+        var slotEnum = com.ofni.model.Slot.valueOf(slot.toUpperCase());
+        return repository.findByUserIdAndSlot(userId, slotEnum).stream()
             .map(this::toResponse)
             .toList();
     }
@@ -255,7 +263,23 @@ public class ClothService {
             e.getCategory(), e.getSlot(), e.getMaterial(),
             e.getColorPalette(), e.getWarmthScore(), e.getCoverageScore(),
             e.getFavorite(), e.getLongSleeve(),
-            e.getCreatedAt(), e.getUpdatedAt()
+            e.getCreatedAt(), e.getUpdatedAt(),
+            toPublicUrl(e.getOriginalImagePath()),
+            toPublicUrl(e.getProcessedImagePath())
         );
+    }
+
+    /**
+     * Convierte una ruta local de archivo (ej. /app/uploads/original/x.jpg)
+     * en una URL pública accesible vía HTTP (ej. /uploads/original/x.jpg).
+     */
+    private String toPublicUrl(String localPath) {
+        if (localPath == null || localPath.isBlank()) return null;
+        var p = java.nio.file.Path.of(localPath);
+        var fileName = p.getFileName();
+        if (fileName == null) return null;
+        var parent = p.getParent();
+        var folder = (parent != null) ? parent.getFileName().toString() : "";
+        return "/uploads" + (folder.isBlank() ? "" : "/" + folder) + "/" + fileName;
     }
 }

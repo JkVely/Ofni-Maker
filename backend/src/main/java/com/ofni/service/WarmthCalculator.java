@@ -2,7 +2,7 @@ package com.ofni.service;
 
 import com.ofni.model.Category;
 import com.ofni.model.Slot;
-import com.ofni.util.DeepFashion2Mapper;
+import com.ofni.service.FashionpediaMapper;
 
 /**
  * Calcula warmthScore (1-5) y coverageScore (1-5) usando reglas deterministas.
@@ -34,7 +34,7 @@ public final class WarmthCalculator {
             default                                                -> 0;
         };
 
-        var sleeveBonus = DeepFashion2Mapper.toSlot(category) == Slot.TOP && longSleeve ? 1 : 0;
+        var sleeveBonus = FashionpediaMapper.toSlot(category) == Slot.TOP && longSleeve ? 1 : 0;
 
         return clamp(base + materialBonus + sleeveBonus, 1, 5);
     }

@@ -73,7 +73,7 @@ app:
     base-url: http://localhost:5000
     enabled: false
   jwt:
-    secret: ${JWT_SECRET:OfniMaker2024SuperSecretKeyForJWTTokensChangeInProduction!}
+    secret: ${JWT_SECRET}
     expiration: ${JWT_EXPIRATION:86400000}
   ai:
     default-model: onnx  # onnx | ollama-vision | ollama-fast | yolov8n-cls-quantized

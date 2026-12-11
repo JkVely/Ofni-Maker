@@ -48,7 +48,7 @@
       <div class="garment-image" role="img" [attr.aria-label]="'Foto de ' + item.name">
         <img *ngIf="itemImage(item) as src" [src]="src" [alt]="item.name" (error)="onImageError($event, item)">
         <div *ngIf="!itemImage(item)" class="garment-placeholder"><span>{{ item.category | categoryLabel }}</span><span class="placeholder-kanji">衣</span></div>
-        <span class="garment-number">{{ item.slot }}</span>
+        <span class="garment-number">{{ item.slot | slotLabel }}</span>
         <button type="button" class="favorite-button" [class.favorited]="item.favorite" [attr.aria-label]="item.favorite ? 'Quitar de favoritos' : 'Añadir a favoritos'" (click)="toggleFavorite(item)">{{ item.favorite ? '♥' : '♡' }}</button>
         <button type="button" class="remove-item" [attr.aria-label]="'Retirar ' + item.name" (click)="removeGarment(item)">×</button>
         <button type="button" class="select-garment" [class.is-selected]="selectedGarmentIds.includes(item.id)" (click)="toggleSelection(item)">{{ selectedGarmentIds.includes(item.id) ? '✓ En el look' : '+ Añadir al look' }}</button>

@@ -8,6 +8,7 @@ import { ClothService } from '../../services/cloth.service';
 import { OutfitService } from '../../services/outfit.service';
 import { Cloth, PageResult } from '../../models/cloth.model';
 import { CategoryLabelPipe } from '../../pipes/categoryLabel.pipe';
+import { SlotLabelPipe } from '../../pipes/slotLabel.pipe';
 import { resolveImageUrl } from '../../utils/image-url';
 
 type ClosetItem = Cloth & { preview?: string };
@@ -15,7 +16,7 @@ type ClosetItem = Cloth & { preview?: string };
 @Component({
   selector: 'app-closet',
   standalone: true,
-  imports: [CommonModule, FormsModule, CategoryLabelPipe],
+  imports: [CommonModule, FormsModule, CategoryLabelPipe, SlotLabelPipe],
   templateUrl: 'closet.html',
 })
 export class ClosetPage implements OnInit {

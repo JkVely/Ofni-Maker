@@ -2,6 +2,9 @@ package com.ofni.controller;
 
 import com.ofni.security.UserPrincipal;
 import com.ofni.service.PersonalPhotoService;
+import com.ofni.util.ImageUploadValidator;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -23,6 +26,8 @@ import java.util.Map;
 @RequestMapping("/api/users")
 public class PersonalPhotoController {
 
+    private static final Logger log = LoggerFactory.getLogger(PersonalPhotoController.class);
+
     private final PersonalPhotoService photoService;
 
     public PersonalPhotoController(PersonalPhotoService photoService) {
@@ -33,6 +38,7 @@ public class PersonalPhotoController {
     public ResponseEntity<Map<String, Object>> uploadPhoto(
         @RequestParam("image") MultipartFile image
     ) {
+        ImageUploadValidator.validate(image);
         var user = currentUser();
         String imageUrl;
         try {
@@ -42,9 +48,10 @@ public class PersonalPhotoController {
                 user.userId()
             );
         } catch (IOException e) {
+            log.error("No se pudo leer la imagen personal subida (userId={})", user.userId(), e);
             throw new ResponseStatusException(
                 HttpStatus.INTERNAL_SERVER_ERROR,
-                "No se pudo leer la imagen subida: " + e.getMessage()
+                "No se pudo procesar la imagen subida. Intenta de nuevo."
             );
         }
 

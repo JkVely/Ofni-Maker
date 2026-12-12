@@ -3,6 +3,8 @@ package com.ofni.service.ai;
 import java.util.List;
 import java.util.Locale;
 
+import org.springframework.stereotype.Component;
+
 /**
  * Guardrails para prompts de generación de imagen.
  *
@@ -12,6 +14,7 @@ import java.util.Locale;
  * - Prompts que piden personas reales específicas (privacidad)
  * - Prompts que intentan saltar restricciones del modelo (jailbreak)
  */
+@Component
 public class Guardrails {
 
     private static final List<String> BLOCKED_TERMS = List.of(

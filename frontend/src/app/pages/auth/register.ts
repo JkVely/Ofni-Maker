@@ -28,7 +28,8 @@ import { AuthService } from '../../services/auth.service';
           <label class="field-label" for="email">Correo electrónico</label>
           <input id="email" type="email" formControlName="email" autocomplete="email" placeholder="hola@ejemplo.com">
           <label class="field-label" for="password">Contraseña</label>
-          <input id="password" type="password" formControlName="password" autocomplete="new-password" placeholder="Al menos 6 caracteres">
+          <input id="password" type="password" formControlName="password" autocomplete="new-password" placeholder="Tu contraseña" aria-describedby="password-hint">
+          <p class="field-hint" id="password-hint">Usa al menos 6 caracteres.</p>
           <p class="form-error" *ngIf="error" role="alert">{{ error }}</p>
           <button class="button-primary login-submit" type="submit" [disabled]="busy || form.invalid">
             <span>{{ busy ? 'Un momento…' : 'Crear mi cuenta' }}</span><span aria-hidden="true">↗</span>

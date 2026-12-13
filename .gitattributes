@@ -1,0 +1,6 @@
+# Git LFS - Large File Storage
+# Modelos ONNX (100MB+)
+*.onnx filter=lfs diff=lfs merge=lfs -text
+model.onnx filter=lfs diff=lfs merge=lfs -text
+fashionpedia_yolos.onnx filter=lfs diff=lfs merge=lfs -text
+mobilenetv4_clothing.onnx filter=lfs diff=lfs merge=lfs -text

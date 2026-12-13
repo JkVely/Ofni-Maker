@@ -14,7 +14,7 @@ public class H2ConsoleConfig {
     public ServletRegistrationBean<JakartaWebServlet> h2Console() {
         var bean = new ServletRegistrationBean<>(new JakartaWebServlet());
         bean.addUrlMappings("/h2-console/*");
-        bean.addInitParameter("webAllowOthers", "true");
+        bean.addInitParameter("webAllowOthers", "false");
         return bean;
     }
 }

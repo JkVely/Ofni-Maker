@@ -5,6 +5,10 @@ import com.ofni.model.Slot;
 import java.time.LocalDateTime;
 import java.util.List;
 
+/**
+ * Respuesta de una prenda. Incluye rutas locales (para compatibilidad)
+ * y URLs públicas listas para usar en el frontend.
+ */
 public record ClothResponse(
     Long id,
     String name,
@@ -20,5 +24,7 @@ public record ClothResponse(
     Boolean favorite,
     Boolean longSleeve,
     LocalDateTime createdAt,
-    LocalDateTime updatedAt
+    LocalDateTime updatedAt,
+    String originalImageUrl,
+    String processedImageUrl
 ) {}

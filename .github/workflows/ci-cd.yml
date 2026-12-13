@@ -66,12 +66,16 @@ jobs:
           DATABASE_PASSWORD: ofni
           JWT_SECRET: test-secret-key-for-ci-purposes-only-min-32-chars
 
+      # Escaneo de seguridad informativo. No bloquea el build: la accion
+      # corre en su propio contenedor Docker y a veces falla por JAVA_HOME,
+      # ademas el input 'failBuild' no existe en esta accion. El build y los
+      # tests de Maven (paso anterior) son los que deciden el estado del job.
       - name: OWASP Dependency Check
-        uses: dependency-check/Dependency-Check_Action@main
+        continue-on-error: true
+        uses: dependency-check/Dependency-Check_Action@1.1.0
         with:
           project: 'ofni-maker-backend'
           path: 'backend/'
-          failBuild: false
           format: 'HTML,JSON'
 
       - name: Upload Test Report
@@ -104,10 +108,8 @@ jobs:
         working-directory: frontend
 
       - name: Frontend Tests
-        run: npm test -- --watch=false --browsers=ChromeHeadless
+        run: npm test -- --watch=false --browsers=ChromeHeadlessCI
         working-directory: frontend
-        env:
-          CHROME_BIN: /usr/bin/google-chrome
 
   # ──────────────────────────────────────────────────────────────
   # DOCKER — Build images

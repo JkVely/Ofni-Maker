@@ -75,29 +75,29 @@ public class FashionpediaService {
             var logits = (float[][][]) logitsTensor.getValue();
             var boxes = (float[][][]) boxesTensor.getValue();
 
-            var classScores = new float[NUM_MAIN_CLASSES];
-            var bestQueryForClass = new int[NUM_MAIN_CLASSES];
-            var bestProbForClass = new float[NUM_MAIN_CLASSES];
-
+            // YOLOS-Fashionpedia es un detector: cada una de las 100 queries propone una
+            // deteccion con su propia probabilidad por clase. La prenda que el usuario subio
+            // es la deteccion mas confiada, no la suma de todas las queries. Sumar la softmax
+            // sobre las 100 queries (como se hacia antes) acumulaba muchas detecciones debiles
+            // o de fondo (zapatos, medias) y hacia que una foto de persona completa cayera en
+            // SHOES aunque la prenda dominante fuera un sueter. Ademas esa suma solia superar
+            // 1.0, por lo que el umbral de confianza 0.4 nunca descartaba nada y el fallback a
+            // Ollama quedaba muerto. Tomamos la deteccion de maxima probabilidad: asi el umbral
+            // vuelve a ser significativo y el resultado corresponde a la prenda mas visible.
+            var bestClass = 0;
+            var bestQ = 0;
+            float bestProb = -1f;
             for (int q = 0; q < NUM_QUERIES; q++) {
                 var probs = softmax(logits[0][q]);
                 for (int c = 0; c < NUM_MAIN_CLASSES; c++) {
-                    classScores[c] += probs[c];
-                    if (probs[c] > bestProbForClass[c]) {
-                        bestProbForClass[c] = probs[c];
-                        bestQueryForClass[c] = q;
+                    if (probs[c] > bestProb) {
+                        bestProb = probs[c];
+                        bestClass = c;
+                        bestQ = q;
                     }
                 }
             }
 
-            var bestClass = 0;
-            for (int c = 1; c < NUM_MAIN_CLASSES; c++) {
-                if (classScores[c] > classScores[bestClass]) {
-                    bestClass = c;
-                }
-            }
-
-            var bestQ = bestQueryForClass[bestClass];
             var originalBox = boxes[0][bestQ];
             var cx = originalBox[0];
             var cy = originalBox[1];
@@ -107,7 +107,7 @@ public class FashionpediaService {
             var label = FashionpediaMapper.labelAt(bestClass);
             var category = FashionpediaMapper.toCategory(bestClass);
             var slot = FashionpediaMapper.toSlot(category);
-            var confidence = classScores[bestClass];
+            var confidence = bestProb;
 
             return new FashionpediaResult(
                 bestClass, confidence, label, category, slot,

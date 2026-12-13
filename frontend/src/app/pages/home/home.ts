@@ -1,5 +1,4 @@
-import { CommonModule, registerLocaleData } from '@angular/common';
-import localeEs from '@angular/common/locales/es';
+import { CommonModule } from '@angular/common';
 import { Component, OnInit } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
@@ -13,8 +12,6 @@ import { ImageStatus } from '../../models/auth.model';
 import { Outfit } from '../../models/outfit.model';
 import { CategoryLabelPipe } from '../../pipes/categoryLabel.pipe';
 import { resolveImageUrl } from '../../utils/image-url';
-
-registerLocaleData(localeEs);
 
 @Component({
   selector: 'app-home',

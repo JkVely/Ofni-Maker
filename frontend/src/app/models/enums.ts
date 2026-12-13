@@ -6,6 +6,23 @@ export type Category =
 
 export type Slot = 'FOOTWEAR' | 'BOTTOM' | 'TOP' | 'OUTERWEAR' | 'HEAD' | 'ACCESSORY';
 
+export function slotForCategory(category: Category): Slot {
+  switch (category) {
+    case 'TSHIRT': case 'SHIRT': case 'POLO': case 'BLOUSE': case 'SWEATER': case 'HOODIE': case 'DRESS':
+      return 'TOP';
+    case 'JACKET': case 'COAT':
+      return 'OUTERWEAR';
+    case 'PANTS': case 'JEANS': case 'SHORTS': case 'SKIRT':
+      return 'BOTTOM';
+    case 'SHOES': case 'SNEAKERS': case 'BOOTS': case 'SANDALS':
+      return 'FOOTWEAR';
+    case 'HAT':
+      return 'HEAD';
+    default:
+      return 'ACCESSORY';
+  }
+}
+
 export type Occasion =
   | 'CASUAL' | 'FORMAL' | 'SPORT' | 'WORK' | 'BEACH' | 'PARTY' | 'DATE' | 'TRAVEL';
 

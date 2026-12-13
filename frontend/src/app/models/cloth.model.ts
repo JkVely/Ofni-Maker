@@ -23,6 +23,8 @@ export interface ClothUpdate {
   description?: string;
   material?: string;
   favorite?: boolean;
+  category?: Category;
+  slot?: Slot;
 }
 
 export interface PageResult<T> {

@@ -7,6 +7,7 @@ import { AuthService } from '../../services/auth.service';
 import { ClothService } from '../../services/cloth.service';
 import { OutfitService } from '../../services/outfit.service';
 import { Cloth, PageResult } from '../../models/cloth.model';
+import { Category, slotForCategory } from '../../models/enums';
 import { CategoryLabelPipe } from '../../pipes/categoryLabel.pipe';
 import { SlotLabelPipe } from '../../pipes/slotLabel.pipe';
 import { resolveImageUrl } from '../../utils/image-url';
@@ -36,9 +37,21 @@ export class ClosetPage implements OnInit {
   selectedGarmentIds: number[] = [];
   manualOutfitName = 'Mi combinación';
   occasion = 'CASUAL';
+  editingCategoryId?: number;
+  savingCategoryId?: number;
   readonly categories = [
     { id: 'ALL', label: 'Todo' }, { id: 'TOP', label: 'Parte de arriba' }, { id: 'BOTTOM', label: 'Parte de abajo' },
     { id: 'FOOTWEAR', label: 'Calzado' }, { id: 'OUTERWEAR', label: 'Abrigo' }, { id: 'ACCESSORY', label: 'Accesorios' },
+  ];
+  readonly categoryOptions: { id: Category; label: string }[] = [
+    { id: 'TSHIRT', label: 'Camiseta' }, { id: 'SHIRT', label: 'Camisa' }, { id: 'POLO', label: 'Polo' },
+    { id: 'BLOUSE', label: 'Blusa' }, { id: 'SWEATER', label: 'Suéter' }, { id: 'HOODIE', label: 'Sudadera' },
+    { id: 'JACKET', label: 'Chaqueta' }, { id: 'COAT', label: 'Abrigo' }, { id: 'PANTS', label: 'Pantalón' },
+    { id: 'JEANS', label: 'Jeans' }, { id: 'SHORTS', label: 'Short' }, { id: 'SKIRT', label: 'Falda' },
+    { id: 'DRESS', label: 'Vestido' }, { id: 'SHOES', label: 'Zapatos' }, { id: 'SNEAKERS', label: 'Zapatillas' },
+    { id: 'BOOTS', label: 'Botas' }, { id: 'SANDALS', label: 'Sandalias' }, { id: 'HAT', label: 'Gorro' },
+    { id: 'SCARF', label: 'Bufanda' }, { id: 'BELT', label: 'Cinturón' }, { id: 'BAG', label: 'Bolso' },
+    { id: 'ACCESSORY', label: 'Accesorio' }, { id: 'OTHER', label: 'Prenda' },
   ];
 
   constructor(
@@ -128,6 +141,44 @@ export class ClosetPage implements OnInit {
     item.favorite = !previous;
     this.cloths.update(item.id, { favorite: item.favorite }).subscribe({
       error: err => { item.favorite = previous; this.error = this.message(err, 'No pudimos actualizar el favorito.'); },
+    });
+  }
+
+  startEditCategory(item: ClosetItem): void {
+    this.error = '';
+    this.editingCategoryId = this.editingCategoryId === item.id ? undefined : item.id;
+  }
+
+  cancelEditCategory(): void {
+    this.editingCategoryId = undefined;
+  }
+
+  changeCategory(item: ClosetItem, category: Category): void {
+    if (category === item.category) {
+      this.editingCategoryId = undefined;
+      return;
+    }
+    const previousCategory = item.category;
+    const previousSlot = item.slot;
+    const slot = slotForCategory(category);
+    item.category = category;
+    item.slot = slot;
+    this.savingCategoryId = item.id;
+    this.error = '';
+    this.cloths.update(item.id, { category, slot }).subscribe({
+      next: updated => {
+        item.category = updated.category;
+        item.slot = updated.slot;
+        this.savingCategoryId = undefined;
+        this.editingCategoryId = undefined;
+        this.notice = 'Categoría actualizada.';
+      },
+      error: err => {
+        item.category = previousCategory;
+        item.slot = previousSlot;
+        this.savingCategoryId = undefined;
+        this.error = this.message(err, 'No pudimos actualizar la categoría.');
+      },
     });
   }
 

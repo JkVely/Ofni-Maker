@@ -1,5 +1,4 @@
-import { CommonModule, registerLocaleData } from '@angular/common';
-import localeEs from '@angular/common/locales/es';
+import { CommonModule } from '@angular/common';
 import { Component, OnInit } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
@@ -14,8 +13,6 @@ import { Outfit } from '../../models/outfit.model';
 import { CategoryLabelPipe } from '../../pipes/categoryLabel.pipe';
 import { resolveImageUrl } from '../../utils/image-url';
 
-registerLocaleData(localeEs);
-
 @Component({
   selector: 'app-home',
   standalone: true,
@@ -24,6 +21,8 @@ registerLocaleData(localeEs);
 })
 export class HomePage implements OnInit {
   loading = false;
+  loaded = false;
+  outfitLoadError = false;
   busy = false;
   generatingImage = false;
   tryingOn = false;
@@ -56,10 +55,10 @@ export class HomePage implements OnInit {
 
   load(): void {
     this.loading = true;
-    this.error = '';
+    this.outfitLoadError = false;
     this.cloths.list().subscribe({
       next: page => { this.garmentCount = page.totalElements; this.state.setGarmentCount(page.totalElements); },
-      error: err => this.error = this.message(err, 'No pudimos cargar tus prendas.'),
+      error: () => {},
     });
     this.outfits.list().subscribe({
       next: page => {
@@ -68,8 +67,9 @@ export class HomePage implements OnInit {
           this.currentOutfit = page.content[0];
         }
         this.loading = false;
+        this.loaded = true;
       },
-      error: err => { this.loading = false; this.error = this.message(err, 'No pudimos cargar tus combinaciones.'); },
+      error: () => { this.loading = false; this.loaded = true; this.outfitLoadError = true; },
     });
     this.outfits.imageStatus().subscribe({ next: status => this.imageStatus = status, error: () => this.imageStatus = undefined });
   }

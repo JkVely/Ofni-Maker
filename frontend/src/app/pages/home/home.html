@@ -5,12 +5,17 @@
       <h1>¿Qué te<br><em>pones hoy?</em></h1>
       <p class="heading-deck">Elige el plan y el clima; tu ropa hará el resto. Cada propuesta parte de tus propias prendas.</p>
     </div>
-    <div class="weather-note">
+    <div class="weather-note" [class.weather-note-empty]="!weatherValue">
       <span class="weather-sun">☼</span>
-      <strong *ngIf="weatherValue as w">{{ w.temperature }}<small>{{ w.unit }}</small></strong>
-      <strong *ngIf="!weatherValue">—<small>°C</small></strong>
-      <span>{{ weatherValue ? 'EN TU UBICACIÓN' : 'CLIMA SIN DATOS' }}<br>
-        <button class="text-button" type="button" (click)="refreshWeather()">{{ weatherValue ? 'Actualizar' : 'Compartir ubicación' }}</button>
+      <ng-container *ngIf="weatherValue as w">
+        <strong>{{ w.temperature }}<small>{{ w.unit }}</small></strong>
+        <span>EN TU UBICACIÓN<br>
+          <button class="text-button" type="button" (click)="refreshWeather()">Actualizar</button>
+        </span>
+      </ng-container>
+      <span class="weather-empty-copy" *ngIf="!weatherValue">
+        Comparte tu ubicación para ver el clima
+        <button class="text-button" type="button" (click)="refreshWeather()">Compartir ubicación</button>
       </span>
     </div>
   </section>
@@ -75,7 +80,13 @@
   </section>
 
   <ng-template #noOutfit>
-    <section class="empty-closet daily-empty" *ngIf="!loading">
+    <section class="load-error" *ngIf="outfitLoadError && !loading" role="alert">
+      <span class="empty-symbol">⚠</span>
+      <h2>No pudimos cargar tu propuesta de hoy.</h2>
+      <p>Hubo un problema al traer tus combinaciones. Puedes intentarlo de nuevo.</p>
+      <button class="button-primary" type="button" (click)="load()"><span>Reintentar</span><span>↻</span></button>
+    </section>
+    <section class="empty-closet daily-empty" *ngIf="!loading && !outfitLoadError">
       <span class="empty-symbol">✳</span>
       <h2>Tu primera combinación empieza con tus prendas.</h2>
       <p>Sube algunas piezas y OFNI buscará un look según tu plan y la temperatura local.</p>

@@ -12,7 +12,7 @@ import { Weather } from '../../models/auth.model';
       <div class="mobile-brand"><span class="brand-stamp">お</span> OFNI</div>
       <div class="top-date">
         <span class="top-date-mark">✳</span>
-        <span>{{ today | date:'EEEE, d MMMM':'':'es' | titlecase }}</span>
+        <span>{{ today | date:'EEEE, d MMMM' | titlecase }}</span>
         <span class="date-rule"></span>
         <span class="top-weather" *ngIf="weather">{{ weather.temperature }}{{ weather.unit }}</span>
         <button *ngIf="!weather" class="location-link" type="button" (click)="refreshWeather.emit()">Añadir clima</button>

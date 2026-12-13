@@ -5,6 +5,8 @@ import { HeaderComponent } from './header';
 import { BottomNavComponent } from './bottom-nav';
 import { AuthService } from '../../services/auth.service';
 import { AppStateService } from '../../services/app-state.service';
+import { ClothService } from '../../services/cloth.service';
+import { OutfitService } from '../../services/outfit.service';
 import { WeatherService } from '../../services/weather.service';
 
 @Component({
@@ -43,12 +45,20 @@ export class ShellComponent implements OnInit {
   constructor(
     readonly auth: AuthService,
     readonly state: AppStateService,
+    private readonly cloths: ClothService,
+    private readonly outfits: OutfitService,
     private readonly weather: WeatherService,
     private readonly router: Router,
   ) {}
 
   ngOnInit(): void {
+    this.loadCounts();
     this.loadWeather();
+  }
+
+  private loadCounts(): void {
+    this.cloths.list().subscribe({ next: page => this.state.setGarmentCount(page.totalElements), error: () => {} });
+    this.outfits.list().subscribe({ next: page => this.state.setOutfitCount(page.totalElements), error: () => {} });
   }
 
   loadWeather(): void {

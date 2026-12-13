@@ -75,7 +75,13 @@
   </section>
 
   <ng-template #noOutfit>
-    <section class="empty-closet daily-empty" *ngIf="!loading">
+    <section class="load-error" *ngIf="outfitLoadError && !loading" role="alert">
+      <span class="empty-symbol">⚠</span>
+      <h2>No pudimos cargar tu propuesta de hoy.</h2>
+      <p>Hubo un problema al traer tus combinaciones. Puedes intentarlo de nuevo.</p>
+      <button class="button-primary" type="button" (click)="load()"><span>Reintentar</span><span>↻</span></button>
+    </section>
+    <section class="empty-closet daily-empty" *ngIf="!loading && !outfitLoadError">
       <span class="empty-symbol">✳</span>
       <h2>Tu primera combinación empieza con tus prendas.</h2>
       <p>Sube algunas piezas y OFNI buscará un look según tu plan y la temperatura local.</p>

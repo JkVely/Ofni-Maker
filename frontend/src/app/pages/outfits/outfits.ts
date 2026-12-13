@@ -20,6 +20,8 @@ import { resolveImageUrl } from '../../utils/image-url';
 export class OutfitsPage implements OnInit {
   outfits: Outfit[] = [];
   loading = false;
+  loaded = false;
+  loadError = false;
   busy = false;
   generatingImageId?: number;
   tryOnOutfitId?: number;
@@ -48,10 +50,10 @@ export class OutfitsPage implements OnInit {
 
   load(): void {
     this.loading = true;
-    this.error = '';
+    this.loadError = false;
     this.outfitsApi.list().subscribe({
-      next: page => { this.outfits = page.content; this.state.setOutfitCount(page.totalElements); this.loading = false; },
-      error: err => { this.loading = false; this.error = this.message(err, 'No pudimos cargar tus combinaciones.'); },
+      next: page => { this.outfits = page.content; this.state.setOutfitCount(page.totalElements); this.loading = false; this.loaded = true; },
+      error: () => { this.loading = false; this.loaded = true; this.loadError = true; },
     });
   }
 

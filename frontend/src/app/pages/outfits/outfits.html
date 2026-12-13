@@ -21,6 +21,13 @@
 
   <div class="upload-progress" *ngIf="loading && !outfits.length"><span></span> Cargando tus combinaciones…</div>
 
+  <div class="load-error" *ngIf="loadError && !loading" role="alert">
+    <span class="empty-symbol">⚠</span>
+    <h2>No pudimos cargar tus combinaciones.</h2>
+    <p>Hubo un problema al traer tus looks. Puedes intentarlo de nuevo.</p>
+    <button class="button-primary" type="button" (click)="load()"><span>Reintentar</span><span>↻</span></button>
+  </div>
+
   <div class="looks-list" *ngIf="outfits.length; else noLooks">
     <article *ngFor="let outfit of outfits" class="saved-look-card">
       <div class="saved-look-main">
@@ -48,7 +55,7 @@
   </div>
 
   <ng-template #noLooks>
-    <div class="empty-closet" *ngIf="!loading">
+    <div class="empty-closet" *ngIf="loaded && !loadError">
       <span class="empty-symbol">✳</span>
       <h2>Todavía no hay looks guardados.</h2>
       <p>Genera una combinación con el plan de arriba, o súbela desde tu armario.</p>

@@ -1,0 +1,86 @@
+<main class="landing">
+  <header class="landing-top">
+    <span class="brand-lockup"><span class="brand-stamp">お</span> OFNI</span>
+    <nav class="top-nav" aria-label="Navegación principal">
+      <a href="#que-es">Qué es</a>
+      <a href="#features">Funciones</a>
+      <a href="#stack">Hecho con</a>
+      <a class="nav-cta" routerLink="/login">Entrar</a>
+    </nav>
+  </header>
+
+  <section class="hero">
+    <p class="eyebrow"><span class="red-dot"></span> ARMARIO INTELIGENTE, HECHO EN LOCAL</p>
+    <h1>Tu closet,<br><em>en armonía.</em></h1>
+    <p class="hero-sub">
+      Organiza, descubre y gestiona tu ropa con inteligencia que corre en tu propia máquina.
+    </p>
+    <div class="hero-actions">
+      <a class="button-primary" routerLink="/login"><span>Probar OFNI</span><span aria-hidden="true">↗</span></a>
+      <a class="button-ghost" [href]="repoUrl" target="_blank" rel="noopener noreferrer">Ver el código</a>
+    </div>
+    <div class="hero-shot">
+      <img src="mockups/home-desktop.png" alt="Pantalla de inicio de OFNI con el clima y las sugerencias del día" loading="lazy">
+      <img class="hero-shot-mobile" src="mockups/home-mobile.png" alt="OFNI en el teléfono mostrando el inicio" loading="lazy">
+    </div>
+  </section>
+
+  <section id="que-es" class="section que-es">
+    <p class="section-kicker">01 — QUÉ ES</p>
+    <div class="que-es-grid">
+      <h2>Un armario que piensa contigo, sin mandar tus datos afuera.</h2>
+      <div class="que-es-copy">
+        <p>
+          OFNI-Maker es un closet virtual. Guardas fotos de tu ropa, la app las ordena
+          y te ayuda a decidir qué ponerte según el clima y lo que ya tienes.
+        </p>
+        <p>
+          Toda la inteligencia vive en tu equipo: los modelos corren en local,
+          así tus prendas y tus fotos nunca salen de tu máquina.
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <section id="features" class="section features">
+    <p class="section-kicker">02 — FUNCIONES</p>
+    <ul class="feature-list">
+      <li class="feature" *ngFor="let f of features">
+        <div class="feature-text">
+          <span class="feature-index" aria-hidden="true">{{ f.index }}</span>
+          <h3>{{ f.title }}</h3>
+          <p>{{ f.body }}</p>
+        </div>
+        <div class="feature-shot">
+          <img [src]="f.shot" [alt]="f.alt" loading="lazy">
+        </div>
+      </li>
+    </ul>
+  </section>
+
+  <section id="stack" class="section stack">
+    <p class="section-kicker">03 — HECHO CON</p>
+    <h2>Un proyecto fullstack, de la base de datos al píxel.</h2>
+    <ul class="stack-list">
+      <li *ngFor="let s of stack">
+        <span class="stack-name">{{ s.name }}</span>
+        <span class="stack-role">{{ s.role }}</span>
+      </li>
+    </ul>
+  </section>
+
+  <section class="section closing">
+    <p class="closing-japanese" aria-hidden="true">今日の装い</p>
+    <h2>Menos ruido.<br><em>Más estilo.</em></h2>
+    <div class="hero-actions">
+      <a class="button-primary" routerLink="/login"><span>Entrar a mi armario</span><span aria-hidden="true">↗</span></a>
+      <a class="button-ghost" [href]="repoUrl" target="_blank" rel="noopener noreferrer">Repositorio en GitHub</a>
+    </div>
+  </section>
+
+  <footer class="landing-foot">
+    <span>OFNI-Maker — おふに</span>
+    <span>Proyecto de portafolio · Colombia</span>
+    <a [href]="repoUrl" target="_blank" rel="noopener noreferrer">github.com/JkVely/Ofni-Maker</a>
+  </footer>
+</main>

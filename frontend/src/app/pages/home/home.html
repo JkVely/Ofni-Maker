@@ -5,12 +5,17 @@
       <h1>¿Qué te<br><em>pones hoy?</em></h1>
       <p class="heading-deck">Elige el plan y el clima; tu ropa hará el resto. Cada propuesta parte de tus propias prendas.</p>
     </div>
-    <div class="weather-note">
+    <div class="weather-note" [class.weather-note-empty]="!weatherValue">
       <span class="weather-sun">☼</span>
-      <strong *ngIf="weatherValue as w">{{ w.temperature }}<small>{{ w.unit }}</small></strong>
-      <strong *ngIf="!weatherValue">—<small>°C</small></strong>
-      <span>{{ weatherValue ? 'EN TU UBICACIÓN' : 'CLIMA SIN DATOS' }}<br>
-        <button class="text-button" type="button" (click)="refreshWeather()">{{ weatherValue ? 'Actualizar' : 'Compartir ubicación' }}</button>
+      <ng-container *ngIf="weatherValue as w">
+        <strong>{{ w.temperature }}<small>{{ w.unit }}</small></strong>
+        <span>EN TU UBICACIÓN<br>
+          <button class="text-button" type="button" (click)="refreshWeather()">Actualizar</button>
+        </span>
+      </ng-container>
+      <span class="weather-empty-copy" *ngIf="!weatherValue">
+        Comparte tu ubicación para ver el clima
+        <button class="text-button" type="button" (click)="refreshWeather()">Compartir ubicación</button>
       </span>
     </div>
   </section>

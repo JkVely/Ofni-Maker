@@ -126,7 +126,7 @@ class OutfitServiceTest {
         var outfit = new OutfitEntity();
         outfit.setId(1L);
         outfit.setUserId(99L);
-        when(outfitRepository.findById(1L)).thenReturn(Optional.of(outfit));
+        when(outfitRepository.findWithItemsById(1L)).thenReturn(Optional.of(outfit));
         assertThrows(ResourceNotFoundException.class, () -> service.findById(1L, 42L));
     }
 

@@ -116,7 +116,7 @@ public class OutfitService {
 
     @Transactional(readOnly = true)
     public OutfitResponse findById(Long id, Long userId) {
-        var outfit = outfitRepository.findById(id)
+        var outfit = outfitRepository.findWithItemsById(id)
             .orElseThrow(() -> new ResourceNotFoundException("Outfit", id));
         if (!outfit.getUserId().equals(userId)) {
             throw new ResourceNotFoundException("Outfit", id);

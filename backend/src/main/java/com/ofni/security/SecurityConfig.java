@@ -46,6 +46,7 @@ public class SecurityConfig {
             .authorizeHttpRequests(a -> a
                 .requestMatchers("/api/auth/**").permitAll()
                 .requestMatchers(HttpMethod.GET, "/uploads/**").permitAll()
+                .requestMatchers(HttpMethod.HEAD, "/uploads/**").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/ai/image-generation/status").permitAll()
                 .requestMatchers("/api/ai/**").authenticated()
                 .requestMatchers("/actuator/health", "/actuator/info", "/actuator/prometheus").permitAll()

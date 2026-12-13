@@ -62,6 +62,7 @@ management:
 app:
   onnx:
     model-path: ../ai-models/training/fashionpedia_yolos.onnx
+    crop-before-classify: true
   ollama:
     base-url: http://localhost:11434
     model: qwen2.5vl:3b

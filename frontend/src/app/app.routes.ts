@@ -2,7 +2,7 @@ import { Routes } from '@angular/router';
 import { authGuard } from './guards/auth.guard';
 
 export const routes: Routes = [
-  { path: '', pathMatch: 'full', redirectTo: 'home' },
+  { path: '', pathMatch: 'full', loadComponent: () => import('./pages/landing/landing').then(m => m.LandingPage) },
   { path: 'login', loadComponent: () => import('./pages/auth/login').then(m => m.LoginPage) },
   { path: 'register', loadComponent: () => import('./pages/auth/register').then(m => m.RegisterPage) },
   {
